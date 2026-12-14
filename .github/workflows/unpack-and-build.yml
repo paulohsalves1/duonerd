@@ -1,10 +1,10 @@
-name: Descompactar ZIP e Gerar APK
+name: Descompactar DuoNerd ZIP e Gerar APK
 
 on:
   push:
     branches: [ main ]
     paths:
-      - 'projeto.zip'
+      - 'duonerd-*.zip'
   workflow_dispatch:
 
 permissions:
@@ -18,12 +18,15 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@v4
 
-      - name: Extrair projeto.zip e atualizar arquivos
-        if: hashFiles('projeto.zip') != ''
+      - name: Extrair pacote duonerd-*.zip e atualizar arquivos
         run: |
-          unzip -o projeto.zip -d temp_extract
-          cp -rf temp_extract/. .
-          rm -rf temp_extract projeto.zip
+          ZIP_FILE=$(ls duonerd-*.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Extraindo $ZIP_FILE..."
+            unzip -o "$ZIP_FILE" -d temp_extract
+            cp -rf temp_extract/. .
+            rm -rf temp_extract "$ZIP_FILE"
+          fi
 
       - name: Salvar arquivos extraídos no repositório
         run: |
@@ -31,7 +34,7 @@ jobs:
           git config user.email "bot@duonerd.app"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Atualiza código via projeto.zip"
+            git commit -m "Atualiza código via pacote DuoNerd ZIP"
             git push
           fi
 
