@@ -22,6 +22,7 @@ jobs:
           if [ -n "$ZIP_FILE" ]; then
             unzip -o "$ZIP_FILE" -d temp_extract
             rm -rf temp_extract/.github
+            rm -rf src
             cp -rf temp_extract/. .
             rm -rf temp_extract "$ZIP_FILE"
           fi
