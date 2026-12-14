@@ -1,6 +1,8 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Question, Topic, Track } from '../types';
 
+const PREFERRED_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+
 function getApiKey(): string {
   return (
     localStorage.getItem('duonerd_gemini_key') ||
@@ -15,6 +17,33 @@ export function hasGeminiKey(): boolean {
 
 export function saveManualGeminiKey(key: string) {
   localStorage.setItem('duonerd_gemini_key', key.trim());
+}
+
+async function generateWithFallback(
+  apiKey: string,
+  parts: Array<string | { inlineData: { mimeType: string; data: string } }>
+): Promise<string> {
+  const genAI = new GoogleGenerativeAI(apiKey);
+  let lastError: unknown = null;
+
+  for (const modelName of PREFERRED_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        generationConfig: {
+          responseMimeType: 'application/json'
+        }
+      });
+      const result = await model.generateContent(parts);
+      return result.response.text();
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Falha ao comunicar com os modelos Gemini.');
 }
 
 export interface MaterialInput {
@@ -35,14 +64,6 @@ export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
       'Chave da API do Gemini não configurada. Adicione nas Configurações (ícone de engrenagem) ou nos Secrets do GitHub.'
     );
   }
-
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    generationConfig: {
-      responseMimeType: 'application/json'
-    }
-  });
 
   const systemPrompt = `Você é o motor pedagógico do aplicativo DuoNerd.
 Analise o material de estudo enviado e gere uma trilha estruturada de aprendizado ativo em Português do Brasil.
@@ -91,8 +112,7 @@ Regras:
   ];
 
   if (input.textContent) {
-    parts.push(`Material de estudo:
-${input.textContent}`);
+    parts.push(`Material de estudo:\n${input.textContent}`);
   }
 
   if (input.fileData) {
@@ -104,8 +124,7 @@ ${input.textContent}`);
     });
   }
 
-  const result = await model.generateContent(parts);
-  const rawText = result.response.text();
+  const rawText = await generateWithFallback(apiKey, parts);
   const parsed = JSON.parse(rawText);
 
   const topics: Topic[] = (parsed.topics || []).map((t: { id: string; title: string }, idx: number) => ({
@@ -151,12 +170,6 @@ export async function evaluateOpenAnswer(
   }
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      generationConfig: { responseMimeType: 'application/json' }
-    });
-
     const prompt = `Avalie semanticamente a resposta de um estudante (aceite sinônimos, ordem diferente de palavras e variações naturais, sem rigidez excessiva).
 Pergunta: ${questionPrompt}
 Resposta esperada: ${expectedAnswer}
@@ -164,8 +177,8 @@ Resposta do estudante: ${userAnswer}
 
 Retorne JSON: { "isCorrect": true ou false, "feedback": "comentário curto e encorajador em português" }`;
 
-    const res = await model.generateContent(prompt);
-    return JSON.parse(res.response.text());
+    const resText = await generateWithFallback(apiKey, [prompt]);
+    return JSON.parse(resText);
   } catch {
     return {
       isCorrect: userAnswer.trim().length > 3,

@@ -1,3 +1,3 @@
-# DuoNerd v0.3
+# DuoNerd v0.4
 
-Aplicativo modular de estudos gamificado com IA para uso em dupla.
+Atualizado para o modelo gemini-3.5-flash-lite com fallback automático.
