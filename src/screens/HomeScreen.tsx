@@ -1,7 +1,7 @@
 import React from 'react';
-import { Plus, BookOpen, Trash2, ChevronRight, Trophy } from 'lucide-react';
+import { Plus, ChevronDown, BookOpen, Trash2, Swords, Brain, Sparkles } from 'lucide-react';
 import { Track, UserId } from '../types';
-import { computeTrackStats } from '../js/gameEngine';
+import { computeTrackStats, getDueReviewItems } from '../js/gameEngine';
 
 interface HomeScreenProps {
   tracks: Track[];
@@ -10,6 +10,7 @@ interface HomeScreenProps {
   onDeleteTrack: (trackId: string) => void;
   onOpenNewTrack: () => void;
   onOpenArena: () => void;
+  onStartDailyReview: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -18,56 +19,87 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSelectTrack,
   onDeleteTrack,
   onOpenNewTrack,
-  onOpenArena
+  onOpenArena,
+  onStartDailyReview
 }) => {
+  const dueItems = getDueReviewItems(tracks, activeUser);
+
   if (tracks.length === 0) {
     return (
-      <main className="flex-1 flex flex-col items-center justify-end pb-12 px-6 text-center max-w-lg mx-auto w-full">
-        <div className="max-w-xs space-y-2 mb-6">
-          <h1 className="text-2xl font-bold tracking-tight leading-snug">
-            Crie sua primeira trilha de aprendizado
+      <div className="flex-1 flex flex-col items-center justify-end pb-14 px-6 text-center max-w-lg mx-auto w-full">
+        <div className="mb-8 space-y-2">
+          <h1 className="text-2xl font-bold leading-tight text-white">
+            Crie sua primeira
+            <br />
+            trilha de aprendizado
           </h1>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Envie qualquer documento, foto ou texto e a IA transforma em flashcards, resumo e quiz interativo
+          <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+            Envie qualquer documento, foto, áudio ou link e a gente transforma em um jogo de aprendizado interativo para Paulo e Isabela
           </p>
         </div>
 
-        <div className="text-[#9BE529] animate-bounce mb-3 text-xs">▼</div>
+        <ChevronDown className="w-5 h-5 text-[#9BE529] mb-4 animate-bounce" />
 
         <button
           onClick={onOpenNewTrack}
-          className="w-14 h-14 rounded-full bg-[#9BE529] hover:bg-[#8cd41f] active:scale-95 text-[#0D1318] flex items-center justify-center shadow-[0_0_25px_rgba(155,229,41,0.45)] transition-all"
           aria-label="Criar nova trilha"
+          className="w-16 h-16 rounded-full bg-[#9BE529] hover:bg-[#8cd41f] active:scale-95 transition flex items-center justify-center shadow-[0_0_28px_rgba(155,229,41,0.45)]"
         >
-          <Plus className="w-7 h-7 stroke-[2.5]" />
+          <Plus className="w-8 h-8 text-[#0D1318] stroke-[2.5]" />
         </button>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex-1 px-4 py-5 pb-24 max-w-lg mx-auto w-full space-y-4">
-      {/* Banner Rápido da Arena DuoNerd */}
-      <button
+    <div className="flex-1 px-4 pt-3 pb-24 max-w-lg mx-auto w-full space-y-4">
+      {/* Banner da Arena DuoNerd */}
+      <div
         onClick={onOpenArena}
-        className="w-full bg-gradient-to-r from-[#19232C] to-[#202E3A] hover:from-[#1E2A35] hover:to-[#263745] transition rounded-2xl p-3.5 border border-[#F5B82E]/25 flex items-center justify-between text-left"
+        className="bg-gradient-to-r from-[#19232C] to-[#1E2D24] border border-[#9BE529]/25 rounded-2xl p-3.5 flex items-center justify-between cursor-pointer hover:border-[#9BE529]/50 transition"
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#F5B82E]/15 flex items-center justify-center shrink-0">
-            <Trophy className="w-5 h-5 text-[#F5B82E]" />
+          <div className="w-9 h-9 rounded-xl bg-[#9BE529]/15 flex items-center justify-center shrink-0">
+            <Swords className="w-5 h-5 text-[#9BE529]" />
           </div>
           <div>
-            <div className="text-xs font-bold text-white">Placar da Dupla & Duelo</div>
+            <div className="text-xs font-bold text-white">Arena DuoNerd • Paulo vs Isabela</div>
             <div className="text-[11px] text-slate-400">
-              Compare o progresso de Paulo vs Isabela nas trilhas
+              Veja quem está liderando o domínio em cada trilha
             </div>
           </div>
         </div>
-        <ChevronRight className="w-4 h-4 text-[#F5B82E]" />
-      </button>
+        <span className="text-[11px] font-bold text-[#9BE529]">Abrir →</span>
+      </div>
+
+      {/* Card de Revisão Diária Inteligente (SRS) */}
+      {dueItems.length > 0 && (
+        <div
+          onClick={onStartDailyReview}
+          className="bg-gradient-to-r from-[#162533] to-[#19232C] border border-[#29B6F6]/35 rounded-2xl p-4 flex items-center justify-between cursor-pointer hover:border-[#29B6F6]/60 transition"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#29B6F6]/15 flex items-center justify-center shrink-0">
+              <Brain className="w-5 h-5 text-[#29B6F6]" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-extrabold text-white">Revisão Diária (SRS)</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#29B6F6]" />
+              </div>
+              <div className="text-[11px] text-slate-300 mt-0.5">
+                {dueItems.length} {dueItems.length === 1 ? 'conceito pronto' : 'conceitos prontos'} para reforçar sua memória
+              </div>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-[#29B6F6] text-[#0D1318] font-extrabold text-[11px] shrink-0">
+            REVISAR
+          </span>
+        </div>
+      )}
 
       <div className="flex items-center justify-between pt-1">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+        <h2 className="text-xs font-bold tracking-wider text-slate-400 uppercase">
           Trilhas da Dupla ({tracks.length})
         </h2>
       </div>
@@ -79,43 +111,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div
               key={track.id}
               onClick={() => onSelectTrack(track)}
-              className="bg-[#19232C] hover:bg-[#202C37] active:scale-[0.99] transition rounded-2xl p-4 border border-white/5 cursor-pointer"
+              className="bg-[#19232C] hover:bg-[#202C37] transition rounded-2xl p-4 border border-white/5 cursor-pointer relative group"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#9BE529]/15 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#0D1318] flex items-center justify-center shrink-0">
                     <BookOpen className="w-5 h-5 text-[#9BE529]" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-white leading-snug">{track.title}</h3>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      {track.topics.length} tópicos • {track.questions.length} conceitos • por{' '}
-                      <span className="text-slate-300">{track.createdBy}</span>
+                    <h3 className="font-semibold text-sm text-white line-clamp-1">{track.title}</h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {track.topics.length} tópicos • {stats.total} conceitos • por {track.createdBy}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (confirm('Excluir esta trilha?')) {
                       onDeleteTrack(track.id);
-                    }}
-                    className="p-2 text-slate-500 hover:text-rose-400 transition"
-                    title="Excluir trilha"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                  <ChevronRight className="w-5 h-5 text-slate-500" />
-                </div>
+                    }
+                  }}
+                  className="text-slate-500 hover:text-rose-400 p-1 transition"
+                  title="Excluir trilha"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="mt-4">
-                <div className="flex justify-between text-[11px] font-semibold mb-1.5">
-                  <span className="text-slate-400">Seu Domínio</span>
-                  <span className="text-[#9BE529]">{stats.masteryPercent}%</span>
+              <div className="mt-3">
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="text-slate-400">Domínio ({activeUser === 'paulo' ? 'Paulo' : 'Isabela'})</span>
+                  <span className="text-[#9BE529] font-bold">{stats.masteryPercent}%</span>
                 </div>
-                <div className="w-full h-2 bg-[#0D1318] rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-[#0D1318] rounded-full overflow-hidden">
                   <div
                     className="h-full bg-[#9BE529] rounded-full transition-all duration-500"
                     style={{ width: `${stats.masteryPercent}%` }}
@@ -127,14 +157,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })}
       </div>
 
-      {/* Botão Flutuante "+" */}
+      {/* Botão Flutuante + */}
       <button
         onClick={onOpenNewTrack}
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-[#9BE529] hover:bg-[#8cd41f] active:scale-95 text-[#0D1318] flex items-center justify-center shadow-[0_0_25px_rgba(155,229,41,0.45)] transition-all z-30"
-        aria-label="Criar nova trilha"
+        aria-label="Nova trilha"
+        className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-[#9BE529] hover:bg-[#8cd41f] active:scale-95 transition flex items-center justify-center shadow-[0_0_24px_rgba(155,229,41,0.4)] z-20"
       >
-        <Plus className="w-7 h-7 stroke-[2.5]" />
+        <Plus className="w-7 h-7 text-[#0D1318] stroke-[2.5]" />
       </button>
-    </main>
+    </div>
   );
 };

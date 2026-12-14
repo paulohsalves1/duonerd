@@ -133,3 +133,55 @@ export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: 
     }
   }
 }
+
+
+export interface ReviewItem {
+  trackId: string;
+  trackTitle: string;
+  question: Question;
+}
+
+export function getDueReviewItems(tracks: Track[], user: UserId): ReviewItem[] {
+  const items: ReviewItem[] = [];
+  const now = Date.now();
+  const ONE_DAY = 24 * 60 * 60 * 1000;
+
+  for (const track of tracks) {
+    for (const q of track.questions) {
+      const status = getQuestionStatusForUser(q, user);
+      const lastRev = q.lastReviewedAt?.[user] || 0;
+      const daysSince = (now - lastRev) / ONE_DAY;
+
+      // Entra na revisão diária se:
+      // 1. Está como 'aprendido' ou 'consolidado' (em andamento)
+      // 2. Ou é 'desconhecido' em uma trilha já iniciada
+      // 3. Ou está 'dominado' mas não é revisado há mais de 5 dias
+      if (
+        status === 'aprendido' ||
+        status === 'consolidado' ||
+        (status === 'dominado' && daysSince >= 5)
+      ) {
+        items.push({
+          trackId: track.id,
+          trackTitle: track.title,
+          question: q
+        });
+      }
+    }
+  }
+
+  // Prioriza 'aprendido' (erros recentes), depois 'consolidado', depois mais antigos
+  const weight: Record<MasteryStatus, number> = {
+    aprendido: 1,
+    consolidado: 2,
+    desconhecido: 3,
+    dominado: 4
+  };
+
+  return items.sort((a, b) => {
+    const wa = weight[getQuestionStatusForUser(a.question, user)];
+    const wb = weight[getQuestionStatusForUser(b.question, user)];
+    if (wa !== wb) return wa - wb;
+    return (a.question.lastReviewedAt?.[user] || 0) - (b.question.lastReviewedAt?.[user] || 0);
+  });
+}

@@ -146,6 +146,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
 
             <div className="flex items-center justify-between p-4">
+              <span className="text-sm font-medium">Modo claro</span>
+              <button
+                onClick={() => onUpdateStats({ ...stats, lightMode: !stats.lightMode })}
+                className={`w-12 h-6 rounded-full transition p-0.5 ${
+                  stats.lightMode ? 'bg-[#9BE529]' : 'bg-slate-600'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                    stats.lightMode ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between p-4">
               <span className="text-sm font-medium">Feedback tátil (vibração)</span>
               <button
                 onClick={() => onUpdateStats({ ...stats, hapticsEnabled: !stats.hapticsEnabled })}

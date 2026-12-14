@@ -6,12 +6,14 @@ import {
   FileText,
   ClipboardCheck,
   GitCompareArrows,
-  FilePlus2
+  FilePlus2,
+  Printer
 } from 'lucide-react';
 import { Track, UserId } from '../types';
 import { computeTopicProgress, computeTrackStats } from '../js/gameEngine';
 import { SummaryModal } from '../components/SummaryModal';
 import { NewTrackModal } from '../components/NewTrackModal';
+import { exportTrackAsPrintableNotebook } from '../js/exportPdf';
 
 interface TrackDetailProps {
   track: Track;
@@ -61,14 +63,23 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => setIsAppendOpen(true)}
-          title="Adicionar mais material (PDF, Foto, Áudio ou Texto) a esta trilha"
-          className="px-3 py-2 rounded-xl bg-[#19232C] hover:bg-[#222F3B] border border-[#9BE529]/30 text-[#9BE529] font-bold text-xs flex items-center gap-1.5 shrink-0"
-        >
-          <FilePlus2 className="w-4 h-4" />
-          <span>+ Material</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => exportTrackAsPrintableNotebook(track)}
+            title="Exportar Caderno de Estudos em PDF / Imprimir"
+            className="p-2 rounded-xl bg-[#19232C] hover:bg-[#222F3B] border border-white/10 text-slate-300 hover:text-white"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setIsAppendOpen(true)}
+            title="Adicionar mais material (PDF, Foto, Áudio ou Texto) a esta trilha"
+            className="px-3 py-2 rounded-xl bg-[#19232C] hover:bg-[#222F3B] border border-[#9BE529]/30 text-[#9BE529] font-bold text-xs flex items-center gap-1.5"
+          >
+            <FilePlus2 className="w-4 h-4" />
+            <span>+ Material</span>
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">

@@ -10,7 +10,7 @@ import {
   saveTrack,
   saveUserStats
 } from './js/storage';
-import { getUserDisplayName, updateStreak } from './js/gameEngine';
+import { getDueReviewItems, getUserDisplayName, updateStreak } from './js/gameEngine';
 import { resolveUserIdFromEmail, subscribeToAuth } from './js/auth';
 import { Header } from './components/Header';
 import { NewTrackModal } from './components/NewTrackModal';
@@ -24,6 +24,7 @@ import { ResultScreen } from './screens/ResultScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { DuoArenaScreen } from './screens/DuoArenaScreen';
 import { LoginScreen } from './screens/LoginScreen';
+import { DailyReviewScreen } from './screens/DailyReviewScreen';
 
 type Screen =
   | 'home'
@@ -32,6 +33,7 @@ type Screen =
   | 'flashcards'
   | 'simulado'
   | 'matching'
+  | 'daily_review'
   | 'result'
   | 'settings'
   | 'arena';
@@ -71,6 +73,14 @@ export default function App() {
     if (!authUser) return;
     loadTracks().then(setTracks);
   }, [authUser]);
+
+  useEffect(() => {
+    if (stats.lightMode) {
+      document.body.classList.add('theme-light');
+    } else {
+      document.body.classList.remove('theme-light');
+    }
+  }, [stats.lightMode]);
 
   useEffect(() => {
     if (!authUser) return;
@@ -252,9 +262,32 @@ export default function App() {
     );
   }
 
+  if (screen === 'daily_review') {
+    const dueItems = getDueReviewItems(tracks, activeUser);
+    return (
+      <DailyReviewScreen
+        items={dueItems}
+        tracks={tracks}
+        activeUser={activeUser}
+        stats={stats}
+        onExit={() => setScreen('home')}
+        onCompleteReview={async (updatedTracks, xpEarned) => {
+          setTracks(updatedTracks);
+          for (const tr of updatedTracks) {
+            await saveTrack(tr);
+          }
+          await awardXpAndStreak(xpEarned);
+          setScreen('home');
+        }}
+      />
+    );
+  }
+
   if (screen === 'result' && selectedTrack) {
     return (
       <ResultScreen
+        trackTitle={selectedTrack.title}
+        userName={stats.name}
         xpEarned={lastResult.xpEarned}
         correctCount={lastResult.correctCount}
         totalAnswered={lastResult.totalAnswered}
@@ -284,6 +317,7 @@ export default function App() {
         onDeleteTrack={handleDeleteTrack}
         onOpenNewTrack={() => setIsNewTrackOpen(true)}
         onOpenArena={() => setScreen('arena')}
+        onStartDailyReview={() => setScreen('daily_review')}
       />
 
       <NewTrackModal

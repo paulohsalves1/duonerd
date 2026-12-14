@@ -1,3 +1,3 @@
-# DuoNerd v0.7
+# DuoNerd v0.8
 
-Com Simulado Cronometrado, Trilhas Multi-Arquivo, Upload/Gravação de Áudio e Modo Associação (Ligar Colunas).
+Com Revisão Diária Inteligente (SRS), Modo Claro/Escuro, Exportação de Caderno PDF e Compartilhamento de Desafio.

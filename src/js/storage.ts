@@ -22,7 +22,8 @@ export function getDefaultStats(userId: UserId): UserStats {
     streak: 0,
     lastStudyDate: null,
     soundEnabled: true,
-    hapticsEnabled: true
+    hapticsEnabled: true,
+    lightMode: false
   };
 }
 

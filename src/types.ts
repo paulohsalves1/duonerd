@@ -42,4 +42,5 @@ export interface UserStats {
   lastStudyDate: string | null;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
+  lightMode?: boolean;
 }
