@@ -1,20 +1,32 @@
 import React, { useState } from 'react';
 import { X, Zap, CheckCircle2, XCircle, Trash2 } from 'lucide-react';
-import { Question, Track, UserStats } from '../types';
+import { Question, Track, UserId, UserStats } from '../types';
 import { evaluateOpenAnswer } from '../js/gemini';
-import { getNextMasteryStatus, triggerFeedback } from '../js/gameEngine';
+import {
+  getNextMasteryStatus,
+  getQuestionStatusForUser,
+  triggerFeedback
+} from '../js/gameEngine';
 
 interface QuizScreenProps {
   track: Track;
   topicId?: string;
+  activeUser: UserId;
   stats: UserStats;
   onExit: () => void;
-  onCompleteSession: (updatedTrack: Track, xpEarned: number, correctCount: number, totalAnswered: number, durationSec: number) => void;
+  onCompleteSession: (
+    updatedTrack: Track,
+    xpEarned: number,
+    correctCount: number,
+    totalAnswered: number,
+    durationSec: number
+  ) => void;
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({
   track,
   topicId,
+  activeUser,
   stats,
   onExit,
   onCompleteSession
@@ -58,7 +70,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
     if (currentQuestion.type === 'multiple_choice') {
       if (!selectedOption) return;
-      correct = selectedOption.trim().toLowerCase() === currentQuestion.correctAnswer.trim().toLowerCase();
+      correct =
+        selectedOption.trim().toLowerCase() === currentQuestion.correctAnswer.trim().toLowerCase();
     } else if (currentQuestion.type === 'fill_blank') {
       if (!textAnswer.trim()) return;
       correct =
@@ -89,13 +102,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       await triggerFeedback('error', stats);
     }
 
+    const currentStatus = getQuestionStatusForUser(currentQuestion, activeUser);
+    const nextStatus = getNextMasteryStatus(currentStatus, correct);
+    const prevUserCorrect = currentQuestion.userProgress?.[activeUser]?.correctCount || 0;
+
     setQuestions((prev) =>
       prev.map((q) =>
         q.id === currentQuestion.id
           ? {
               ...q,
-              status: getNextMasteryStatus(q.status, correct),
-              correctCount: correct ? q.correctCount + 1 : q.correctCount
+              status: nextStatus,
+              correctCount: correct ? q.correctCount + 1 : q.correctCount,
+              userProgress: {
+                ...(q.userProgress || {}),
+                [activeUser]: {
+                  status: nextStatus,
+                  correctCount: correct ? prevUserCorrect + 1 : prevUserCorrect
+                }
+              }
             }
           : q
       )
@@ -194,7 +218,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           <div className="space-y-3">
             {(currentQuestion.options || []).map((opt, idx) => {
               const isSelected = selectedOption === opt;
-              const isRightOption = opt.trim().toLowerCase() === currentQuestion.correctAnswer.trim().toLowerCase();
+              const isRightOption =
+                opt.trim().toLowerCase() === currentQuestion.correctAnswer.trim().toLowerCase();
 
               let cardStyle = 'bg-[#19232C] border-white/10 text-slate-200';
               if (checked) {
@@ -221,7 +246,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           </div>
         ) : (
           <div>
-            {/* Sempre teclado padrão alfanumérico (corrige bug do Lectra com datas/texto) */}
             <textarea
               rows={currentQuestion.type === 'open_ended' ? 4 : 2}
               inputMode="text"
@@ -235,7 +259,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         )}
       </main>
 
-      {/* Rodapé: Botão Verificar ou Feedback */}
+      {/* Rodapé */}
       <footer className="p-4 border-t border-white/5 bg-[#0D1318]">
         {!checked ? (
           <button
@@ -262,7 +286,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               ) : (
                 <>
                   <XCircle className="w-5 h-5 text-rose-400" />
-                  <span className="text-rose-300">Resposta correta: {currentQuestion.correctAnswer}</span>
+                  <span className="text-rose-300">
+                    Resposta correta: {currentQuestion.correctAnswer}
+                  </span>
                 </>
               )}
             </div>

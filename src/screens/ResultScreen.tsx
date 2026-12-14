@@ -34,7 +34,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       </div>
 
       <div className="flex flex-col items-center text-center space-y-6">
-        {/* Medalha Dourada */}
         <div className="w-36 h-36 rounded-full bg-sky-900/40 flex items-center justify-center border border-sky-500/20 shadow-[0_0_40px_rgba(245,184,46,0.2)]">
           <div className="w-24 h-24 rounded-full bg-[#F5B82E] flex items-center justify-center shadow-inner">
             <Award className="w-14 h-14 text-amber-900" />
@@ -50,7 +49,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </p>
         </div>
 
-        {/* 3 Cards de Métricas (estilo Lectra) */}
         <div className="grid grid-cols-3 gap-3 w-full">
           <div className="rounded-2xl border-2 border-[#F5B82E] bg-[#19232C] overflow-hidden">
             <div className="bg-[#F5B82E] text-[#0D1318] text-[10px] font-extrabold py-1">
@@ -86,7 +84,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         </div>
       </div>
 
-      {/* Botões Inferiores */}
       <div className="grid grid-cols-2 gap-3 pt-4">
         <button
           onClick={onGoHome}

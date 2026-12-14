@@ -1,28 +1,37 @@
 import React, { useEffect, useState } from 'react';
-import { Track, UserStats } from './types';
-import { loadTracks, loadUserStats, removeTrack, saveTrack, saveUserStats } from './js/storage';
-import { updateStreak } from './js/gameEngine';
+import { User } from 'firebase/auth';
+import { Loader2 } from 'lucide-react';
+import { Track, UserId, UserStats } from './types';
+import {
+  getDefaultStats,
+  loadTracks,
+  loadUserStats,
+  removeTrack,
+  saveTrack,
+  saveUserStats
+} from './js/storage';
+import { getUserDisplayName, updateStreak } from './js/gameEngine';
+import { resolveUserIdFromEmail, subscribeToAuth } from './js/auth';
 import { Header } from './components/Header';
 import { NewTrackModal } from './components/NewTrackModal';
 import { HomeScreen } from './screens/HomeScreen';
 import { TrackDetail } from './screens/TrackDetail';
 import { QuizScreen } from './screens/QuizScreen';
+import { FlashcardsScreen } from './screens/FlashcardsScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { DuoArenaScreen } from './screens/DuoArenaScreen';
+import { LoginScreen } from './screens/LoginScreen';
 
-type Screen = 'home' | 'detail' | 'quiz' | 'result' | 'settings';
+type Screen = 'home' | 'detail' | 'quiz' | 'flashcards' | 'result' | 'settings' | 'arena';
 
 export default function App() {
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+
   const [screen, setScreen] = useState<Screen>('home');
-  const [activeUser, setActiveUser] = useState<'voce' | 'isabela'>('voce');
-  const [stats, setStats] = useState<UserStats>({
-    name: 'Você',
-    xp: 0,
-    streak: 0,
-    lastStudyDate: null,
-    soundEnabled: true,
-    hapticsEnabled: true
-  });
+  const [activeUser, setActiveUser] = useState<UserId>('paulo');
+  const [stats, setStats] = useState<UserStats>(() => getDefaultStats('paulo'));
   const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<Track | null>(null);
   const [selectedTopicId, setSelectedTopicId] = useState<string | undefined>(undefined);
@@ -36,17 +45,43 @@ export default function App() {
   });
 
   useEffect(() => {
-    loadTracks().then(setTracks);
+    const unsubscribe = subscribeToAuth((user) => {
+      setAuthUser(user);
+      if (user) {
+        const detected = resolveUserIdFromEmail(user.email);
+        setActiveUser(detected);
+      }
+      setAuthChecking(false);
+    });
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
+    if (!authUser) return;
+    loadTracks().then(setTracks);
+  }, [authUser]);
+
+  useEffect(() => {
+    if (!authUser) return;
     loadUserStats(activeUser).then((loaded) => {
       setStats({
         ...loaded,
-        name: activeUser === 'voce' ? 'Você' : 'Isabela'
+        name: getUserDisplayName(activeUser)
       });
     });
-  }, [activeUser]);
+  }, [activeUser, authUser]);
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-[#0D1318] text-white flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-[#9BE529] animate-spin" />
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return <LoginScreen />;
+  }
 
   const handleUpdateStats = async (updated: UserStats) => {
     setStats(updated);
@@ -58,6 +93,12 @@ export default function App() {
     setTracks((prev) => [newTrack, ...prev]);
     setSelectedTrack(newTrack);
     setScreen('detail');
+  };
+
+  const handleUpdateTrack = async (updated: Track) => {
+    await saveTrack(updated);
+    setTracks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    setSelectedTrack(updated);
   };
 
   const handleDeleteTrack = async (trackId: string) => {
@@ -72,9 +113,7 @@ export default function App() {
     totalAnswered: number,
     durationSec: number
   ) => {
-    await saveTrack(updatedTrack);
-    setTracks((prev) => prev.map((t) => (t.id === updatedTrack.id ? updatedTrack : t)));
-    setSelectedTrack(updatedTrack);
+    await handleUpdateTrack(updatedTrack);
 
     const streakUpdated = updateStreak(stats);
     const nextStats: UserStats = {
@@ -87,10 +126,23 @@ export default function App() {
     setScreen('result');
   };
 
+  const handleFinishFlashcards = async (updatedTrack: Track, xpEarned: number) => {
+    await handleUpdateTrack(updatedTrack);
+    if (xpEarned > 0) {
+      const streakUpdated = updateStreak(stats);
+      await handleUpdateStats({
+        ...streakUpdated,
+        xp: streakUpdated.xp + xpEarned
+      });
+    }
+    setScreen('detail');
+  };
+
   if (screen === 'settings') {
     return (
       <SettingsScreen
         stats={stats}
+        userEmail={authUser.email || ''}
         activeUser={activeUser}
         onSwitchUser={setActiveUser}
         onUpdateStats={handleUpdateStats}
@@ -99,15 +151,34 @@ export default function App() {
     );
   }
 
+  if (screen === 'arena') {
+    return (
+      <DuoArenaScreen
+        tracks={tracks}
+        onBack={() => setScreen('home')}
+        onDuelTrack={(track) => {
+          setSelectedTrack(track);
+          setScreen('detail');
+        }}
+      />
+    );
+  }
+
   if (screen === 'detail' && selectedTrack) {
     return (
       <TrackDetail
         track={selectedTrack}
+        activeUser={activeUser}
         onBack={() => setScreen('home')}
         onStartQuiz={(topicId) => {
           setSelectedTopicId(topicId);
           setScreen('quiz');
         }}
+        onStartFlashcards={(topicId) => {
+          setSelectedTopicId(topicId);
+          setScreen('flashcards');
+        }}
+        onUpdateTrack={handleUpdateTrack}
       />
     );
   }
@@ -117,9 +188,23 @@ export default function App() {
       <QuizScreen
         track={selectedTrack}
         topicId={selectedTopicId}
+        activeUser={activeUser}
         stats={stats}
         onExit={() => setScreen('detail')}
         onCompleteSession={handleCompleteSession}
+      />
+    );
+  }
+
+  if (screen === 'flashcards' && selectedTrack) {
+    return (
+      <FlashcardsScreen
+        track={selectedTrack}
+        topicId={selectedTopicId}
+        activeUser={activeUser}
+        stats={stats}
+        onExit={() => setScreen('detail')}
+        onFinishFlashcards={handleFinishFlashcards}
       />
     );
   }
@@ -142,17 +227,20 @@ export default function App() {
       <Header
         stats={stats}
         onOpenSettings={() => setScreen('settings')}
-        onSwitchUser={() => setActiveUser((prev) => (prev === 'voce' ? 'isabela' : 'voce'))}
+        onOpenArena={() => setScreen('arena')}
+        onSwitchUser={() => setActiveUser((prev) => (prev === 'paulo' ? 'isabela' : 'paulo'))}
       />
 
       <HomeScreen
         tracks={tracks}
+        activeUser={activeUser}
         onSelectTrack={(track) => {
           setSelectedTrack(track);
           setScreen('detail');
         }}
         onDeleteTrack={handleDeleteTrack}
         onOpenNewTrack={() => setIsNewTrackOpen(true)}
+        onOpenArena={() => setScreen('arena')}
       />
 
       <NewTrackModal

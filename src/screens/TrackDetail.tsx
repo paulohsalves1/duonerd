@@ -1,16 +1,29 @@
-import React from 'react';
-import { ArrowLeft, Play } from 'lucide-react';
-import { Track } from '../types';
+import React, { useState } from 'react';
+import { ArrowLeft, Play, Layers, FileText } from 'lucide-react';
+import { Track, UserId } from '../types';
 import { computeTopicProgress, computeTrackStats } from '../js/gameEngine';
+import { SummaryModal } from '../components/SummaryModal';
 
 interface TrackDetailProps {
   track: Track;
+  activeUser: UserId;
   onBack: () => void;
   onStartQuiz: (topicId?: string) => void;
+  onStartFlashcards: (topicId?: string) => void;
+  onUpdateTrack: (updated: Track) => void;
 }
 
-export const TrackDetail: React.FC<TrackDetailProps> = ({ track, onBack, onStartQuiz }) => {
-  const stats = computeTrackStats(track);
+export const TrackDetail: React.FC<TrackDetailProps> = ({
+  track,
+  activeUser,
+  onBack,
+  onStartQuiz,
+  onStartFlashcards,
+  onUpdateTrack
+}) => {
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+
+  const stats = computeTrackStats(track, activeUser);
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (stats.masteryPercent / 100) * circumference;
@@ -22,11 +35,11 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({ track, onBack, onStart
         <button onClick={onBack} className="p-1.5 text-slate-300 hover:text-white">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="font-bold text-base leading-snug line-clamp-2">{track.title}</h1>
+        <h1 className="font-bold text-base leading-snug line-clamp-2 flex-1">{track.title}</h1>
       </header>
 
       <div className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">
-        {/* Anel Circular de Domínio (estilo Lectra) */}
+        {/* Anel Circular de Domínio */}
         <div className="flex flex-col items-center justify-center">
           <div className="relative w-36 h-36 flex items-center justify-center">
             <svg className="w-36 h-36 -rotate-90" viewBox="0 0 128 128">
@@ -80,11 +93,40 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({ track, onBack, onStart
           </div>
         </div>
 
+        {/* Atalhos de Estudo: Resumo Inteligente & Flashcards */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => setIsSummaryOpen(true)}
+            className="bg-[#19232C] hover:bg-[#202C37] active:scale-[0.99] transition rounded-2xl p-3.5 border border-[#29B6F6]/30 flex items-center gap-3 text-left"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#29B6F6]/15 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5 text-[#29B6F6]" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Resumo IA</div>
+              <div className="text-[10px] text-slate-400">Revisão rápida</div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => onStartFlashcards()}
+            className="bg-[#19232C] hover:bg-[#202C37] active:scale-[0.99] transition rounded-2xl p-3.5 border border-purple-400/30 flex items-center gap-3 text-left"
+          >
+            <div className="w-9 h-9 rounded-xl bg-purple-400/15 flex items-center justify-center shrink-0">
+              <Layers className="w-5 h-5 text-purple-400" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Flashcards</div>
+              <div className="text-[10px] text-slate-400">Virar cartas</div>
+            </div>
+          </button>
+        </div>
+
         {/* Lista de Tópicos */}
         <div className="space-y-3">
           <h2 className="text-xs font-bold tracking-wider text-slate-400 uppercase">Tópicos</h2>
           {track.topics.map((topic) => {
-            const pct = computeTopicProgress(track, topic.id);
+            const pct = computeTopicProgress(track, topic.id, activeUser);
             const qCount = track.questions.filter((q) => q.topicId === topic.id).length;
             return (
               <div
@@ -96,7 +138,7 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({ track, onBack, onStart
                   <div className="font-semibold text-sm text-white leading-snug">{topic.title}</div>
                   <span className="text-xs text-slate-400 shrink-0">{qCount} conceitos</span>
                 </div>
-                <div className="text-right text-[11px] font-bold text-rose-400 mt-2 mb-1">
+                <div className="text-right text-[11px] font-bold text-[#9BE529] mt-2 mb-1">
                   {pct}%
                 </div>
                 <div className="w-full h-1.5 bg-[#0D1318] rounded-full overflow-hidden">
@@ -118,9 +160,16 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({ track, onBack, onStart
           className="w-full py-4 rounded-2xl bg-[#9BE529] hover:bg-[#8cd41f] active:scale-[0.99] transition text-[#0D1318] font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(155,229,41,0.35)]"
         >
           <Play className="w-4 h-4 fill-[#0D1318]" />
-          JOGAR
+          JOGAR QUIZ
         </button>
       </div>
+
+      <SummaryModal
+        isOpen={isSummaryOpen}
+        track={track}
+        onClose={() => setIsSummaryOpen(false)}
+        onSummaryUpdated={onUpdateTrack}
+      />
     </div>
   );
 };

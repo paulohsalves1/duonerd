@@ -9,19 +9,22 @@ import {
   query
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './firebase';
-import { Track, UserStats } from '../types';
+import { Track, UserId, UserStats } from '../types';
+import { getUserDisplayName } from './gameEngine';
 
 const LOCAL_TRACKS_KEY = 'duonerd_tracks_v1';
 const LOCAL_STATS_KEY = 'duonerd_stats_v1';
 
-const DEFAULT_STATS: UserStats = {
-  name: 'Nerd',
-  xp: 0,
-  streak: 0,
-  lastStudyDate: null,
-  soundEnabled: true,
-  hapticsEnabled: true
-};
+export function getDefaultStats(userId: UserId): UserStats {
+  return {
+    name: getUserDisplayName(userId),
+    xp: 0,
+    streak: 0,
+    lastStudyDate: null,
+    soundEnabled: true,
+    hapticsEnabled: true
+  };
+}
 
 export async function loadTracks(): Promise<Track[]> {
   try {
@@ -68,15 +71,20 @@ export async function removeTrack(trackId: string): Promise<void> {
   }
 }
 
-export async function loadUserStats(userId = 'default'): Promise<UserStats> {
+export async function loadUserStats(userId: UserId): Promise<UserStats> {
+  const fallback = getDefaultStats(userId);
   const localRaw = localStorage.getItem(`${LOCAL_STATS_KEY}_${userId}`);
-  const localStats: UserStats = localRaw ? JSON.parse(localRaw) : DEFAULT_STATS;
+  const localStats: UserStats = localRaw ? { ...fallback, ...JSON.parse(localRaw) } : fallback;
 
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDoc(doc(db, 'users', userId));
       if (snap.exists()) {
-        const merged = { ...localStats, ...(snap.data() as UserStats) };
+        const merged: UserStats = {
+          ...localStats,
+          ...(snap.data() as UserStats),
+          name: getUserDisplayName(userId)
+        };
         localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(merged));
         return merged;
       }
@@ -85,15 +93,16 @@ export async function loadUserStats(userId = 'default'): Promise<UserStats> {
     }
   }
 
-  return localStats;
+  return { ...localStats, name: getUserDisplayName(userId) };
 }
 
-export async function saveUserStats(stats: UserStats, userId = 'default'): Promise<void> {
-  localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(stats));
+export async function saveUserStats(stats: UserStats, userId: UserId): Promise<void> {
+  const cleanStats: UserStats = { ...stats, name: getUserDisplayName(userId) };
+  localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(cleanStats));
 
   if (isFirebaseConfigured && db) {
     try {
-      await setDoc(doc(db, 'users', userId), stats, { merge: true });
+      await setDoc(doc(db, 'users', userId), cleanStats, { merge: true });
     } catch (err) {
       console.warn('Erro ao salvar perfil no Firebase:', err);
     }

@@ -66,7 +66,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
     try {
       setLoading(true);
       setError(null);
-      setStatusMsg(`Lendo "${file.name}" e montando questões com IA...`);
+      setStatusMsg(`Lendo "${file.name}" e montando questões e resumo com IA...`);
       const base64 = await fileToBase64(file);
       const track = await generateStudyTrack({
         titleHint: file.name.replace(/\.[^/.]+$/, ''),
@@ -121,7 +121,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
     try {
       setLoading(true);
       setError(null);
-      setStatusMsg('Extraindo conceitos e criando sua trilha...');
+      setStatusMsg('Extraindo conceitos, resumo e flashcards...');
       const track = await generateStudyTrack({
         textContent: textInput,
         createdBy: currentUser
@@ -305,7 +305,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
               rows={6}
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              placeholder="Cole aqui o texto da aula, resumo ou matéria que você e a Isabela querem estudar..."
+              placeholder="Cole aqui o texto da aula, resumo ou matéria que Paulo e Isabela querem estudar..."
               className="w-full bg-[#0D1318] border border-white/10 rounded-2xl p-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#9BE529]"
             />
             <button

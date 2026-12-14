@@ -21,7 +21,8 @@ export function saveManualGeminiKey(key: string) {
 
 async function generateWithFallback(
   apiKey: string,
-  parts: Array<string | { inlineData: { mimeType: string; data: string } }>
+  parts: Array<string | { inlineData: { mimeType: string; data: string } }>,
+  asJson = true
 ): Promise<string> {
   const genAI = new GoogleGenerativeAI(apiKey);
   let lastError: unknown = null;
@@ -30,9 +31,13 @@ async function generateWithFallback(
     try {
       const model = genAI.getGenerativeModel({
         model: modelName,
-        generationConfig: {
-          responseMimeType: 'application/json'
-        }
+        ...(asJson
+          ? {
+              generationConfig: {
+                responseMimeType: 'application/json'
+              }
+            }
+          : {})
       });
       const result = await model.generateContent(parts);
       return result.response.text();
@@ -70,6 +75,7 @@ Analise o material de estudo enviado e gere uma trilha estruturada de aprendizad
 Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
 {
   "title": "Título curto e claro da trilha",
+  "summary": "Resumo didático e bem estruturado em tópicos curtos (use quebras de linha e marcadores •) cobrindo os pontos essenciais do conteúdo para revisão rápida antes do jogo.",
   "topics": [
     { "id": "t1", "title": "Nome do Tópico 1" },
     { "id": "t2", "title": "Nome do Tópico 2" }
@@ -124,7 +130,7 @@ Regras:
     });
   }
 
-  const rawText = await generateWithFallback(apiKey, parts);
+  const rawText = await generateWithFallback(apiKey, parts, true);
   const parsed = JSON.parse(rawText);
 
   const topics: Topic[] = (parsed.topics || []).map((t: { id: string; title: string }, idx: number) => ({
@@ -148,11 +154,31 @@ Regras:
   return {
     id: `track_${Date.now()}`,
     title: parsed.title || input.titleHint || 'Nova Trilha de Estudo',
+    summary: parsed.summary || '',
     createdAt: Date.now(),
     createdBy: input.createdBy,
     topics,
     questions
   };
+}
+
+export async function generateTrackSummary(track: Track): Promise<string> {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    throw new Error('Configure sua chave da API do Gemini nas Configurações para gerar o resumo.');
+  }
+
+  const conceptsText = track.questions
+    .map((q) => `- Pergunta: ${q.prompt} | Resposta: ${q.correctAnswer} (${q.explanation})`)
+    .join('\n');
+
+  const prompt = `Crie um Resumo Inteligente de revisão rápida em Português do Brasil para a trilha "${track.title}".
+Organize por tópicos usando marcadores (•), destacando conceitos-chave, regras práticas e dicas de memorização. Seja claro, direto e didático.
+
+Base de conceitos da trilha:
+${conceptsText}`;
+
+  return await generateWithFallback(apiKey, [prompt], false);
 }
 
 export async function evaluateOpenAnswer(
@@ -162,7 +188,10 @@ export async function evaluateOpenAnswer(
 ): Promise<{ isCorrect: boolean; feedback: string }> {
   const apiKey = getApiKey();
   if (!apiKey) {
-    const simpleMatch = userAnswer.trim().toLowerCase().includes(expectedAnswer.trim().toLowerCase().slice(0, 6));
+    const simpleMatch = userAnswer
+      .trim()
+      .toLowerCase()
+      .includes(expectedAnswer.trim().toLowerCase().slice(0, 6));
     return {
       isCorrect: simpleMatch,
       feedback: simpleMatch ? 'Boa resposta!' : `Esperado: ${expectedAnswer}`
@@ -177,7 +206,7 @@ Resposta do estudante: ${userAnswer}
 
 Retorne JSON: { "isCorrect": true ou false, "feedback": "comentário curto e encorajador em português" }`;
 
-    const resText = await generateWithFallback(apiKey, [prompt]);
+    const resText = await generateWithFallback(apiKey, [prompt], true);
     return JSON.parse(resText);
   } catch {
     return {

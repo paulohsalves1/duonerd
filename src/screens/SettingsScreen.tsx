@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Key, Check, Users } from 'lucide-react';
-import { UserStats } from '../types';
+import { ArrowLeft, Key, Check, Users, LogOut, Mail } from 'lucide-react';
+import { UserId, UserStats } from '../types';
 import { saveManualGeminiKey } from '../js/gemini';
+import { logoutUser } from '../js/auth';
 
 interface SettingsScreenProps {
   stats: UserStats;
-  activeUser: 'voce' | 'isabela';
-  onSwitchUser: (user: 'voce' | 'isabela') => void;
+  userEmail: string;
+  activeUser: UserId;
+  onSwitchUser: (user: UserId) => void;
   onUpdateStats: (updated: UserStats) => void;
   onBack: () => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   stats,
+  userEmail,
   activeUser,
   onSwitchUser,
   onUpdateStats,
@@ -20,11 +23,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('duonerd_gemini_key') || '');
   const [savedKey, setSavedKey] = useState(false);
+  const [isabelaEmail, setIsabelaEmail] = useState(
+    () => localStorage.getItem('duonerd_isabela_email') || ''
+  );
+  const [savedEmail, setSavedEmail] = useState(false);
 
   const handleSaveKey = () => {
     saveManualGeminiKey(apiKey);
     setSavedKey(true);
     setTimeout(() => setSavedKey(false), 2000);
+  };
+
+  const handleSaveIsabelaEmail = () => {
+    localStorage.setItem('duonerd_isabela_email', isabelaEmail.trim());
+    setSavedEmail(true);
+    setTimeout(() => setSavedEmail(false), 2000);
   };
 
   return (
@@ -36,22 +49,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <h1 className="font-bold text-lg">Configurações</h1>
       </header>
 
-      <div className="p-4 space-y-6">
-        {/* Seletor Rápido da Dupla */}
+      <div className="p-4 space-y-6 pb-10 overflow-y-auto">
+        {/* Conta Autenticada */}
+        <section className="bg-[#19232C] rounded-2xl p-4 border border-white/5 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-slate-400">Conectado como</div>
+            <div className="text-sm font-bold text-white">{userEmail || stats.name}</div>
+          </div>
+          <button
+            onClick={() => logoutUser()}
+            className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold text-xs flex items-center gap-1.5 transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Sair
+          </button>
+        </section>
+
+        {/* Seletor da Dupla: Paulo e Isabela */}
         <section className="space-y-2">
           <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5" /> Perfil Ativo (DuoNerd)
           </h2>
           <div className="grid grid-cols-2 gap-2">
             <button
-              onClick={() => onSwitchUser('voce')}
+              onClick={() => onSwitchUser('paulo')}
               className={`p-3.5 rounded-2xl border font-semibold text-sm transition ${
-                activeUser === 'voce'
+                activeUser === 'paulo'
                   ? 'bg-[#9BE529]/15 border-[#9BE529] text-[#9BE529]'
                   : 'bg-[#19232C] border-white/5 text-slate-300'
               }`}
             >
-              Você
+              Paulo
             </button>
             <button
               onClick={() => onSwitchUser('isabela')}
@@ -66,7 +94,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         </section>
 
-        {/* Preferências (estilo Lectra) */}
+        {/* Vincular e-mail da Isabela */}
+        <section className="space-y-2">
+          <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <Mail className="w-3.5 h-3.5" /> Identificação Automática de E-mail
+          </h2>
+          <div className="bg-[#19232C] rounded-2xl p-4 border border-white/5 space-y-3">
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Informe o e-mail de login da Isabela para selecionar o perfil dela automaticamente ao entrar:
+            </p>
+            <input
+              type="email"
+              value={isabelaEmail}
+              onChange={(e) => setIsabelaEmail(e.target.value)}
+              placeholder="email-da-isabela@gmail.com"
+              className="w-full bg-[#0D1318] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#9BE529]"
+            />
+            <button
+              onClick={handleSaveIsabelaEmail}
+              className="w-full py-2.5 rounded-xl bg-[#222F3B] hover:bg-[#2C3C4B] text-white font-bold text-xs flex items-center justify-center gap-1.5"
+            >
+              {savedEmail ? (
+                <>
+                  <Check className="w-4 h-4 text-[#9BE529]" /> E-mail vinculado!
+                </>
+              ) : (
+                'Vincular E-mail da Isabela'
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* Preferências */}
         <section className="space-y-2">
           <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Geral</h2>
           <div className="bg-[#19232C] rounded-2xl divide-y divide-white/5 border border-white/5">

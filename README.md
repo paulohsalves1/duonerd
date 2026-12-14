@@ -1,3 +1,3 @@
-# DuoNerd v0.4
+# DuoNerd v0.6
 
-Atualizado para o modelo gemini-3.5-flash-lite com fallback automático.
+Com autenticação segura por E-mail/Senha (Firebase Auth) e proteção de dados no Firestore.

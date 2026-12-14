@@ -1,10 +1,21 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { MasteryStatus, Track, UserStats } from '../types';
+import { MasteryStatus, Question, Track, UserId, UserStats } from '../types';
+
+export function getUserDisplayName(userId: UserId): string {
+  return userId === 'paulo' ? 'Paulo' : 'Isabela';
+}
 
 export function calculateLevel(xp: number) {
   const level = Math.floor(xp / 500) + 1;
   const currentLevelXp = xp % 500;
   return { level, currentLevelXp, nextLevelXp: 500 };
+}
+
+export function getQuestionStatusForUser(q: Question, userId: UserId): MasteryStatus {
+  if (q.userProgress && q.userProgress[userId]) {
+    return q.userProgress[userId]!.status;
+  }
+  return q.status || 'desconhecido';
 }
 
 export function getNextMasteryStatus(current: MasteryStatus, isCorrect: boolean): MasteryStatus {
@@ -22,7 +33,7 @@ export function getNextMasteryStatus(current: MasteryStatus, isCorrect: boolean)
   }
 }
 
-export function computeTrackStats(track: Track) {
+export function computeTrackStats(track: Track, userId?: UserId) {
   const total = track.questions.length || 1;
   let desconhecido = 0;
   let aprendido = 0;
@@ -31,15 +42,16 @@ export function computeTrackStats(track: Track) {
   let scoreSum = 0;
 
   for (const q of track.questions) {
-    if (q.status === 'desconhecido') {
+    const status = userId ? getQuestionStatusForUser(q, userId) : q.status;
+    if (status === 'desconhecido') {
       desconhecido++;
-    } else if (q.status === 'aprendido') {
+    } else if (status === 'aprendido') {
       aprendido++;
       scoreSum += 0.35;
-    } else if (q.status === 'consolidado') {
+    } else if (status === 'consolidado') {
       consolidado++;
       scoreSum += 0.7;
-    } else if (q.status === 'dominado') {
+    } else if (status === 'dominado') {
       dominado++;
       scoreSum += 1;
     }
@@ -49,13 +61,14 @@ export function computeTrackStats(track: Track) {
   return { desconhecido, aprendido, consolidado, dominado, masteryPercent };
 }
 
-export function computeTopicProgress(track: Track, topicId: string): number {
+export function computeTopicProgress(track: Track, topicId: string, userId?: UserId): number {
   const qs = track.questions.filter((q) => q.topicId === topicId);
   if (!qs.length) return 0;
   const sum = qs.reduce((acc, q) => {
-    if (q.status === 'aprendido') return acc + 0.35;
-    if (q.status === 'consolidado') return acc + 0.7;
-    if (q.status === 'dominado') return acc + 1;
+    const status = userId ? getQuestionStatusForUser(q, userId) : q.status;
+    if (status === 'aprendido') return acc + 0.35;
+    if (status === 'consolidado') return acc + 0.7;
+    if (status === 'dominado') return acc + 1;
     return acc;
   }, 0);
   return Math.round((sum / qs.length) * 100);
@@ -88,7 +101,9 @@ export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: 
 
   if (stats.soundEnabled && typeof window !== 'undefined') {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -107,6 +122,11 @@ export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: 
         gain.gain.setValueAtTime(0.08, ctx.currentTime);
         osc.start();
         osc.stop(ctx.currentTime + 0.22);
+      } else {
+        osc.frequency.setValueAtTime(420, ctx.currentTime);
+        gain.gain.setValueAtTime(0.04, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.06);
       }
     } catch {
       // Ignora bloqueio de autoplay
