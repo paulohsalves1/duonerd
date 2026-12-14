@@ -1,3 +1,3 @@
-# DuoNerd v0.6
+# DuoNerd v0.7
 
-Com autenticação segura por E-mail/Senha (Firebase Auth) e proteção de dados no Firestore.
+Com Simulado Cronometrado, Trilhas Multi-Arquivo, Upload/Gravação de Áudio e Modo Associação (Ligar Colunas).

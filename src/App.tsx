@@ -18,12 +18,23 @@ import { HomeScreen } from './screens/HomeScreen';
 import { TrackDetail } from './screens/TrackDetail';
 import { QuizScreen } from './screens/QuizScreen';
 import { FlashcardsScreen } from './screens/FlashcardsScreen';
+import { SimuladoScreen } from './screens/SimuladoScreen';
+import { MatchingScreen } from './screens/MatchingScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { DuoArenaScreen } from './screens/DuoArenaScreen';
 import { LoginScreen } from './screens/LoginScreen';
 
-type Screen = 'home' | 'detail' | 'quiz' | 'flashcards' | 'result' | 'settings' | 'arena';
+type Screen =
+  | 'home'
+  | 'detail'
+  | 'quiz'
+  | 'flashcards'
+  | 'simulado'
+  | 'matching'
+  | 'result'
+  | 'settings'
+  | 'arena';
 
 export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -106,6 +117,15 @@ export default function App() {
     setTracks((prev) => prev.filter((t) => t.id !== trackId));
   };
 
+  const awardXpAndStreak = async (xpEarned: number) => {
+    if (xpEarned <= 0) return;
+    const streakUpdated = updateStreak(stats);
+    await handleUpdateStats({
+      ...streakUpdated,
+      xp: streakUpdated.xp + xpEarned
+    });
+  };
+
   const handleCompleteSession = async (
     updatedTrack: Track,
     xpEarned: number,
@@ -114,27 +134,24 @@ export default function App() {
     durationSec: number
   ) => {
     await handleUpdateTrack(updatedTrack);
-
-    const streakUpdated = updateStreak(stats);
-    const nextStats: UserStats = {
-      ...streakUpdated,
-      xp: streakUpdated.xp + xpEarned
-    };
-    await handleUpdateStats(nextStats);
-
+    await awardXpAndStreak(xpEarned);
     setLastResult({ xpEarned, correctCount, totalAnswered, durationSec });
     setScreen('result');
   };
 
   const handleFinishFlashcards = async (updatedTrack: Track, xpEarned: number) => {
     await handleUpdateTrack(updatedTrack);
-    if (xpEarned > 0) {
-      const streakUpdated = updateStreak(stats);
-      await handleUpdateStats({
-        ...streakUpdated,
-        xp: streakUpdated.xp + xpEarned
-      });
-    }
+    await awardXpAndStreak(xpEarned);
+    setScreen('detail');
+  };
+
+  const handleFinishSimulado = async (updatedTrack: Track, xpEarned: number) => {
+    await handleUpdateTrack(updatedTrack);
+    await awardXpAndStreak(xpEarned);
+  };
+
+  const handleCompleteMatching = async (xpEarned: number) => {
+    await awardXpAndStreak(xpEarned);
     setScreen('detail');
   };
 
@@ -169,6 +186,7 @@ export default function App() {
       <TrackDetail
         track={selectedTrack}
         activeUser={activeUser}
+        currentUserName={stats.name}
         onBack={() => setScreen('home')}
         onStartQuiz={(topicId) => {
           setSelectedTopicId(topicId);
@@ -178,6 +196,8 @@ export default function App() {
           setSelectedTopicId(topicId);
           setScreen('flashcards');
         }}
+        onStartSimulado={() => setScreen('simulado')}
+        onStartMatching={() => setScreen('matching')}
         onUpdateTrack={handleUpdateTrack}
       />
     );
@@ -205,6 +225,29 @@ export default function App() {
         stats={stats}
         onExit={() => setScreen('detail')}
         onFinishFlashcards={handleFinishFlashcards}
+      />
+    );
+  }
+
+  if (screen === 'simulado' && selectedTrack) {
+    return (
+      <SimuladoScreen
+        track={selectedTrack}
+        activeUser={activeUser}
+        stats={stats}
+        onExit={() => setScreen('detail')}
+        onFinishSimulado={handleFinishSimulado}
+      />
+    );
+  }
+
+  if (screen === 'matching' && selectedTrack) {
+    return (
+      <MatchingScreen
+        track={selectedTrack}
+        stats={stats}
+        onExit={() => setScreen('detail')}
+        onCompleteMatching={handleCompleteMatching}
       />
     );
   }

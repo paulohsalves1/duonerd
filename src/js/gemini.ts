@@ -60,6 +60,7 @@ export interface MaterialInput {
     fileName: string;
   };
   createdBy: string;
+  existingTrack?: Track;
 }
 
 export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
@@ -70,12 +71,22 @@ export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
     );
   }
 
+  const isAppend = Boolean(input.existingTrack);
+  const existingTopicsList = input.existingTrack
+    ? input.existingTrack.topics.map((t) => t.title).join(', ')
+    : '';
+
   const systemPrompt = `Você é o motor pedagógico do aplicativo DuoNerd.
-Analise o material de estudo enviado e gere uma trilha estruturada de aprendizado ativo em Português do Brasil.
+Analise o material de estudo enviado (texto, PDF, imagem ou áudio transcrito) e gere conteúdo de aprendizado ativo em Português do Brasil.
+${
+  isAppend
+    ? `ATENÇÃO: Este material está sendo ADICIONADO à trilha existente "${input.existingTrack?.title}", que já possui os tópicos: [${existingTopicsList}]. Crie NOVOS tópicos complementares e NOVAS questões que ainda não foram cobertas.`
+    : ''
+}
 Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
 {
   "title": "Título curto e claro da trilha",
-  "summary": "Resumo didático e bem estruturado em tópicos curtos (use quebras de linha e marcadores •) cobrindo os pontos essenciais do conteúdo para revisão rápida antes do jogo.",
+  "summary": "Resumo didático e bem estruturado em tópicos curtos (use quebras de linha e marcadores •) cobrindo os pontos essenciais deste material.",
   "topics": [
     { "id": "t1", "title": "Nome do Tópico 1" },
     { "id": "t2", "title": "Nome do Tópico 2" }
@@ -110,7 +121,7 @@ Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
 }
 Regras:
 - Crie entre 2 e 4 tópicos lógicos.
-- Crie entre 8 e 15 questões variadas cobrindo todos os tópicos (maioria "multiple_choice", algumas "fill_blank" e 1 ou 2 "open_ended").
+- Crie entre 8 e 14 questões variadas cobrindo todos os tópicos (maioria "multiple_choice", algumas "fill_blank" e 1 ou 2 "open_ended").
 - Em "multiple_choice", "correctAnswer" DEVE ser idêntico a uma das 4 strings de "options".`;
 
   const parts: Array<string | { inlineData: { mimeType: string; data: string } }> = [
@@ -132,33 +143,69 @@ Regras:
 
   const rawText = await generateWithFallback(apiKey, parts, true);
   const parsed = JSON.parse(rawText);
+  const batchPrefix = Date.now().toString(36);
 
-  const topics: Topic[] = (parsed.topics || []).map((t: { id: string; title: string }, idx: number) => ({
-    id: t.id || `t${idx + 1}`,
-    title: t.title || `Tópico ${idx + 1}`,
-    conceptCount: (parsed.questions || []).filter((q: { topicId: string }) => q.topicId === t.id).length
-  }));
+  const newTopics: Topic[] = (parsed.topics || []).map(
+    (t: { id: string; title: string }, idx: number) => {
+      const mappedId = `${batchPrefix}_${t.id || `t${idx + 1}`}`;
+      const count = (parsed.questions || []).filter(
+        (q: { topicId: string }) => q.topicId === t.id
+      ).length;
+      return {
+        id: mappedId,
+        title: t.title || `Tópico ${idx + 1}`,
+        conceptCount: count
+      };
+    }
+  );
 
-  const questions: Question[] = (parsed.questions || []).map((q: Question, idx: number) => ({
-    id: q.id || `q${idx + 1}`,
-    topicId: q.topicId || (topics[0]?.id ?? 't1'),
-    type: q.type || 'multiple_choice',
-    prompt: q.prompt,
-    options: q.options || [],
-    correctAnswer: q.correctAnswer,
-    explanation: q.explanation || '',
-    status: 'desconhecido',
-    correctCount: 0
-  }));
+  const topicIdMap = new Map<string, string>();
+  (parsed.topics || []).forEach((t: { id: string }, idx: number) => {
+    if (t.id && newTopics[idx]) {
+      topicIdMap.set(t.id, newTopics[idx].id);
+    }
+  });
+
+  const newQuestions: Question[] = (parsed.questions || []).map(
+    (q: Question, idx: number) => ({
+      id: `${batchPrefix}_${q.id || `q${idx + 1}`}`,
+      topicId: topicIdMap.get(q.topicId) || (newTopics[0]?.id ?? 't1'),
+      type: q.type || 'multiple_choice',
+      prompt: q.prompt,
+      options: q.options || [],
+      correctAnswer: q.correctAnswer,
+      explanation: q.explanation || '',
+      status: 'desconhecido',
+      correctCount: 0
+    })
+  );
+
+  if (input.existingTrack) {
+    const mergedSummary = [
+      input.existingTrack.summary,
+      parsed.summary ? `\n--- Novo Material Adicionado ---\n${parsed.summary}` : ''
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return {
+      ...input.existingTrack,
+      summary: mergedSummary,
+      sourcesCount: (input.existingTrack.sourcesCount || 1) + 1,
+      topics: [...input.existingTrack.topics, ...newTopics],
+      questions: [...input.existingTrack.questions, ...newQuestions]
+    };
+  }
 
   return {
     id: `track_${Date.now()}`,
     title: parsed.title || input.titleHint || 'Nova Trilha de Estudo',
     summary: parsed.summary || '',
+    sourcesCount: 1,
     createdAt: Date.now(),
     createdBy: input.createdBy,
-    topics,
-    questions
+    topics: newTopics,
+    questions: newQuestions
   };
 }
 

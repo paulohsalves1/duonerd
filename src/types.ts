@@ -14,6 +14,7 @@ export interface Question {
   explanation: string;
   status: MasteryStatus;
   correctCount: number;
+  lastReviewedAt?: Partial<Record<UserId, number>>;
   userProgress?: Partial<Record<UserId, { status: MasteryStatus; correctCount: number }>>;
 }
 
@@ -27,6 +28,7 @@ export interface Track {
   id: string;
   title: string;
   summary?: string;
+  sourcesCount?: number;
   createdAt: number;
   createdBy: string;
   topics: Topic[];

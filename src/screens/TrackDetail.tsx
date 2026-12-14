@@ -1,27 +1,43 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Play, Layers, FileText } from 'lucide-react';
+import {
+  ArrowLeft,
+  Play,
+  Layers,
+  FileText,
+  ClipboardCheck,
+  GitCompareArrows,
+  FilePlus2
+} from 'lucide-react';
 import { Track, UserId } from '../types';
 import { computeTopicProgress, computeTrackStats } from '../js/gameEngine';
 import { SummaryModal } from '../components/SummaryModal';
+import { NewTrackModal } from '../components/NewTrackModal';
 
 interface TrackDetailProps {
   track: Track;
   activeUser: UserId;
+  currentUserName: string;
   onBack: () => void;
   onStartQuiz: (topicId?: string) => void;
   onStartFlashcards: (topicId?: string) => void;
+  onStartSimulado: () => void;
+  onStartMatching: () => void;
   onUpdateTrack: (updated: Track) => void;
 }
 
 export const TrackDetail: React.FC<TrackDetailProps> = ({
   track,
   activeUser,
+  currentUserName,
   onBack,
   onStartQuiz,
   onStartFlashcards,
+  onStartSimulado,
+  onStartMatching,
   onUpdateTrack
 }) => {
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [isAppendOpen, setIsAppendOpen] = useState(false);
 
   const stats = computeTrackStats(track, activeUser);
   const radius = 54;
@@ -31,11 +47,28 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
   return (
     <div className="min-h-screen bg-[#0D1318] text-white flex flex-col justify-between max-w-lg mx-auto w-full">
       {/* Header da Trilha */}
-      <header className="flex items-center gap-3 px-4 py-4 border-b border-white/5">
-        <button onClick={onBack} className="p-1.5 text-slate-300 hover:text-white">
-          <ArrowLeft className="w-5 h-5" />
+      <header className="flex items-center justify-between gap-2 px-4 py-4 border-b border-white/5">
+        <div className="flex items-center gap-3 min-w-0">
+          <button onClick={onBack} className="p-1.5 text-slate-300 hover:text-white shrink-0">
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="font-bold text-base leading-snug line-clamp-2">{track.title}</h1>
+            <span className="text-[10px] text-slate-400">
+              {track.sourcesCount || 1}{' '}
+              {(track.sourcesCount || 1) > 1 ? 'materiais combinados' : 'material fonte'}
+            </span>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setIsAppendOpen(true)}
+          title="Adicionar mais material (PDF, Foto, Áudio ou Texto) a esta trilha"
+          className="px-3 py-2 rounded-xl bg-[#19232C] hover:bg-[#222F3B] border border-[#9BE529]/30 text-[#9BE529] font-bold text-xs flex items-center gap-1.5 shrink-0"
+        >
+          <FilePlus2 className="w-4 h-4" />
+          <span>+ Material</span>
         </button>
-        <h1 className="font-bold text-base leading-snug line-clamp-2 flex-1">{track.title}</h1>
       </header>
 
       <div className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">
@@ -93,8 +126,8 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
           </div>
         </div>
 
-        {/* Atalhos de Estudo: Resumo Inteligente & Flashcards */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* Grade 2x2 de Modos de Estudo */}
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             onClick={() => setIsSummaryOpen(true)}
             className="bg-[#19232C] hover:bg-[#202C37] active:scale-[0.99] transition rounded-2xl p-3.5 border border-[#29B6F6]/30 flex items-center gap-3 text-left"
@@ -118,6 +151,32 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
             <div>
               <div className="text-xs font-bold text-white">Flashcards</div>
               <div className="text-[10px] text-slate-400">Virar cartas</div>
+            </div>
+          </button>
+
+          <button
+            onClick={onStartMatching}
+            className="bg-[#19232C] hover:bg-[#202C37] active:scale-[0.99] transition rounded-2xl p-3.5 border border-emerald-400/30 flex items-center gap-3 text-left"
+          >
+            <div className="w-9 h-9 rounded-xl bg-emerald-400/15 flex items-center justify-center shrink-0">
+              <GitCompareArrows className="w-5 h-5 text-emerald-400" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Associação</div>
+              <div className="text-[10px] text-slate-400">Ligar pares</div>
+            </div>
+          </button>
+
+          <button
+            onClick={onStartSimulado}
+            className="bg-[#19232C] hover:bg-[#202C37] active:scale-[0.99] transition rounded-2xl p-3.5 border border-[#F5B82E]/30 flex items-center gap-3 text-left"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#F5B82E]/15 flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-5 h-5 text-[#F5B82E]" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Simulado</div>
+              <div className="text-[10px] text-slate-400">Modo prova</div>
             </div>
           </button>
         </div>
@@ -169,6 +228,14 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
         track={track}
         onClose={() => setIsSummaryOpen(false)}
         onSummaryUpdated={onUpdateTrack}
+      />
+
+      <NewTrackModal
+        isOpen={isAppendOpen}
+        onClose={() => setIsAppendOpen(false)}
+        onTrackCreated={onUpdateTrack}
+        currentUser={currentUserName}
+        existingTrack={track}
       />
     </div>
   );
