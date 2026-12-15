@@ -1,15 +1,30 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Play, FilePlus2, Printer } from 'lucide-react';
+import {
+  ArrowLeft,
+  Play,
+  FilePlus2,
+  Printer,
+  Layers,
+  Timer,
+  Link2,
+  BookText,
+  X,
+  Loader2
+} from 'lucide-react';
 import { Track, UserId } from '../types';
 import { computeTopicProgress, computeTrackStats, getUserDisplayName } from '../js/gameEngine';
 import { NewTrackModal } from '../components/NewTrackModal';
 import { exportTrackAsPrintableNotebook } from '../js/exportPdf';
+import { generateTrackSummary } from '../js/gemini';
 
 interface TrackDetailProps {
   track: Track;
   activeUser: UserId;
   onBack: () => void;
   onStartQuiz: (topicId?: string) => void;
+  onStartFlashcards: (topicId?: string) => void;
+  onStartSimulado: () => void;
+  onStartMatching: () => void;
   onUpdateTrack: (updated: Track) => void;
 }
 
@@ -18,9 +33,14 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
   activeUser,
   onBack,
   onStartQuiz,
+  onStartFlashcards,
+  onStartSimulado,
+  onStartMatching,
   onUpdateTrack
 }) => {
   const [isAppendOpen, setIsAppendOpen] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(false);
 
   const stats = computeTrackStats(track, activeUser);
   const radius = 54;
@@ -37,9 +57,21 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
     onUpdateTrack(merged);
   };
 
+  const handleOpenSummary = async () => {
+    setShowSummary(true);
+    if (!track.summary) {
+      setLoadingSummary(true);
+      try {
+        const text = await generateTrackSummary(track);
+        onUpdateTrack({ ...track, summary: text });
+      } finally {
+        setLoadingSummary(false);
+      }
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0D1318] text-white flex flex-col justify-between max-w-lg mx-auto w-full">
-      {/* Header da Trilha */}
       <header className="flex items-center justify-between gap-2 px-4 py-4 border-b border-white/5">
         <div className="flex items-center gap-2.5 min-w-0">
           <button onClick={onBack} className="p-1.5 text-slate-300 hover:text-white shrink-0">
@@ -58,7 +90,7 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
           </button>
           <button
             onClick={() => setIsAppendOpen(true)}
-            title="Adicionar mais material (PDF, Foto ou Texto) a esta trilha"
+            title="Adicionar mais material (PDF, Foto, Áudio ou Texto) a esta trilha"
             className="px-3 py-2 rounded-xl bg-[#19232C] hover:bg-[#222F3B] border border-[#9BE529]/30 text-[#9BE529] font-bold text-xs flex items-center gap-1.5"
           >
             <FilePlus2 className="w-4 h-4" />
@@ -67,7 +99,7 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
         </div>
       </header>
 
-      <div className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">
+      <div className="flex-1 px-4 py-5 space-y-5 overflow-y-auto">
         {/* Anel Circular de Domínio */}
         <div className="flex flex-col items-center justify-center">
           <div className="relative w-36 h-36 flex items-center justify-center">
@@ -122,6 +154,41 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
           </div>
         </div>
 
+        {/* Modos Extras de Estudo */}
+        <div className="grid grid-cols-4 gap-2">
+          <button
+            onClick={handleOpenSummary}
+            className="bg-[#19232C] hover:bg-[#222F3B] border border-white/5 rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 text-center transition"
+          >
+            <BookText className="w-5 h-5 text-sky-400" />
+            <span className="text-[10px] font-bold text-slate-200">Resumo IA</span>
+          </button>
+
+          <button
+            onClick={() => onStartFlashcards()}
+            className="bg-[#19232C] hover:bg-[#222F3B] border border-white/5 rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 text-center transition"
+          >
+            <Layers className="w-5 h-5 text-purple-400" />
+            <span className="text-[10px] font-bold text-slate-200">Flashcards</span>
+          </button>
+
+          <button
+            onClick={onStartSimulado}
+            className="bg-[#19232C] hover:bg-[#222F3B] border border-white/5 rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 text-center transition"
+          >
+            <Timer className="w-5 h-5 text-[#F5B82E]" />
+            <span className="text-[10px] font-bold text-slate-200">Simulado</span>
+          </button>
+
+          <button
+            onClick={onStartMatching}
+            className="bg-[#19232C] hover:bg-[#222F3B] border border-white/5 rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 text-center transition"
+          >
+            <Link2 className="w-5 h-5 text-[#9BE529]" />
+            <span className="text-[10px] font-bold text-slate-200">Associação</span>
+          </button>
+        </div>
+
         {/* Lista de Tópicos */}
         <div className="space-y-3">
           <h2 className="text-xs font-bold tracking-wider text-slate-400 uppercase">Tópicos</h2>
@@ -164,11 +231,36 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
         </button>
       </div>
 
+      {/* Modal de Resumo IA */}
+      {showSummary && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#161F27] border border-white/10 rounded-3xl max-w-lg w-full max-h-[82vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+              <h3 className="font-bold text-base text-white">Resumo Inteligente</h3>
+              <button onClick={() => setShowSummary(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto text-sm text-slate-200 whitespace-pre-line leading-relaxed">
+              {loadingSummary ? (
+                <div className="flex flex-col items-center py-10 gap-3 text-slate-400">
+                  <Loader2 className="w-7 h-7 text-[#9BE529] animate-spin" />
+                  <span>Sintetizando os principais pontos...</span>
+                </div>
+              ) : (
+                track.summary
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <NewTrackModal
         isOpen={isAppendOpen}
         onClose={() => setIsAppendOpen(false)}
         onTrackCreated={handleAppendMaterial}
         currentUser={getUserDisplayName(activeUser)}
+        isKidsMode={Boolean(track.isKidsTrack)}
         modalTitle="Adicionar material à trilha"
       />
     </div>

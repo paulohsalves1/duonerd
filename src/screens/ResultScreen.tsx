@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Share2, Zap, Target, Clock, Award, Check } from 'lucide-react';
+import { ArrowLeft, Share2, Zap, Target, Clock, Award, Check, Star } from 'lucide-react';
+import { UserId } from '../types';
 
 interface ResultScreenProps {
   trackTitle: string;
   userName: string;
+  activeUser: UserId;
   xpEarned: number;
+  starEarned: boolean;
   correctCount: number;
   totalAnswered: number;
   durationSec: number;
@@ -15,7 +18,9 @@ interface ResultScreenProps {
 export const ResultScreen: React.FC<ResultScreenProps> = ({
   trackTitle,
   userName,
+  activeUser,
   xpEarned,
+  starEarned,
   correctCount,
   totalAnswered,
   durationSec,
@@ -27,12 +32,22 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const accuracy = totalAnswered > 0 ? Math.round((correctCount / totalAnswered) * 100) : 0;
   const mins = Math.floor(durationSec / 60);
   const secs = String(durationSec % 60).padStart(2, '0');
+  const isDuda = activeUser === 'duda';
 
-  const headline =
-    accuracy >= 80 ? 'Sessão incrível!' : accuracy >= 50 ? 'Sessão sólida!' : 'Bom aquecimento!';
+  const headline = isDuda
+    ? starEarned
+      ? 'Parabéns, Duda! +1 Estrela ⭐'
+      : 'Bom treino, Duda!'
+    : accuracy >= 80
+    ? 'Sessão incrível!'
+    : accuracy >= 50
+    ? 'Sessão sólida!'
+    : 'Bom aquecimento!';
 
   const handleShareChallenge = async () => {
-    const shareText = `🏆 Desafio DuoNerd!\n${userName} acabou de fazer ${accuracy}% de precisão (+${xpEarned} XP) na trilha "${trackTitle}"!\nConsegue bater esse placar? 🔥`;
+    const shareText = isDuda
+      ? `⭐ Duda acabou de fazer ${accuracy}% na missão "${trackTitle}" no DuoNerd!`
+      : `🏆 Desafio DuoNerd!\n${userName} acabou de fazer ${accuracy}% de precisão (+${xpEarned} XP) na trilha "${trackTitle}"!\nConsegue bater esse placar? 🔥`;
 
     if (navigator.share) {
       try {
@@ -72,23 +87,42 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       <div className="flex flex-col items-center text-center my-auto space-y-5">
         <div className="w-36 h-36 rounded-full bg-[#0E4D64] flex items-center justify-center shadow-2xl">
           <div className="w-24 h-24 rounded-full bg-[#F5B82E] flex items-center justify-center border-4 border-[#FFE082]">
-            <Award className="w-12 h-12 text-[#8D5B00]" />
+            {isDuda ? (
+              <Star className="w-12 h-12 text-[#8D5B00] fill-[#8D5B00]" />
+            ) : (
+              <Award className="w-12 h-12 text-[#8D5B00]" />
+            )}
           </div>
         </div>
 
         <div className="space-y-1.5">
           <h1 className="text-2xl font-extrabold text-[#F5B82E]">{headline}</h1>
           <p className="text-xs text-slate-300">
-            A <span className="font-bold text-white">prática</span> leva à perfeição e você está quase lá.
+            {isDuda
+              ? starEarned
+                ? 'Sua estrela já foi enviada para o seu quadro de recompensas!'
+                : 'Acerte 60% ou mais na próxima rodada para ganhar uma estrela!'
+              : 'A prática leva à perfeição e você está quase lá.'}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2.5 w-full pt-2">
           <div className="bg-[#19232C] border border-[#F5B82E]/50 rounded-2xl p-3">
-            <div className="text-[9px] font-bold text-[#F5B82E] tracking-wider">XP GANHO</div>
+            <div className="text-[9px] font-bold text-[#F5B82E] tracking-wider">
+              {isDuda ? 'RECOMPENSA' : 'XP GANHO'}
+            </div>
             <div className="flex items-center justify-center gap-1 mt-1.5 text-base font-extrabold">
-              <Zap className="w-4 h-4 text-[#F5B82E] fill-[#F5B82E]" />
-              <span>{xpEarned}</span>
+              {isDuda ? (
+                <>
+                  <Star className="w-4 h-4 text-[#F5B82E] fill-[#F5B82E]" />
+                  <span>{starEarned ? '+1 ⭐' : '0 ⭐'}</span>
+                </>
+              ) : (
+                <>
+                  <Zap className="w-4 h-4 text-[#F5B82E] fill-[#F5B82E]" />
+                  <span>{xpEarned}</span>
+                </>
+              )}
             </div>
           </div>
 
@@ -118,12 +152,16 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           {copied ? (
             <>
               <Check className="w-4 h-4 text-[#9BE529]" />
-              <span className="text-[#9BE529]">Desafio copiado! Cole no WhatsApp</span>
+              <span className="text-[#9BE529]">Copiado! Cole no WhatsApp</span>
             </>
           ) : (
             <>
               <Share2 className="w-4 h-4 text-[#29B6F6]" />
-              <span>Desafiar {userName === 'Paulo' ? 'Isabela' : 'Paulo'} com este placar</span>
+              <span>
+                {isDuda
+                  ? 'Compartilhar conquista da Duda'
+                  : `Desafiar ${userName === 'Paulo' ? 'Isabela' : 'Paulo'} com este placar`}
+              </span>
             </>
           )}
         </button>

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Plus, ChevronDown, BookOpen, Trash2, Swords, Brain, Sparkles } from 'lucide-react';
+import { Plus, ChevronDown, BookOpen, Trash2, Swords, Brain, Sparkles, Star } from 'lucide-react';
 import { Track, UserId } from '../types';
-import { computeTrackStats, getDueReviewItems } from '../js/gameEngine';
+import { computeTrackStats, getDueReviewItems, getUserDisplayName } from '../js/gameEngine';
 
 interface HomeScreenProps {
   tracks: Track[];
   activeUser: UserId;
+  starsCount?: number;
   onSelectTrack: (track: Track) => void;
   onDeleteTrack: (trackId: string) => void;
   onOpenNewTrack: () => void;
@@ -16,25 +17,42 @@ interface HomeScreenProps {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   tracks,
   activeUser,
+  starsCount = 0,
   onSelectTrack,
   onDeleteTrack,
   onOpenNewTrack,
   onOpenArena,
   onStartDailyReview
 }) => {
+  const isDuda = activeUser === 'duda';
+  const visibleTracks = tracks.filter((t) =>
+    isDuda ? Boolean(t.isKidsTrack) : !t.isKidsTrack
+  );
   const dueItems = getDueReviewItems(tracks, activeUser);
 
-  if (tracks.length === 0) {
+  if (visibleTracks.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-end pb-14 px-6 text-center max-w-lg mx-auto w-full">
         <div className="mb-8 space-y-2">
           <h1 className="text-2xl font-bold leading-tight text-white">
-            Crie sua primeira
-            <br />
-            trilha de aprendizado
+            {isDuda ? (
+              <>
+                Vamos ganhar estrelas
+                <br />
+                estudando, Duda? ⭐
+              </>
+            ) : (
+              <>
+                Crie sua primeira
+                <br />
+                trilha de aprendizado
+              </>
+            )}
           </h1>
           <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-            Envie qualquer documento, foto ou link e a gente transforma em um jogo de aprendizado interativo para Paulo e Isabela
+            {isDuda
+              ? 'Peça para o papai ou a mamãe tirar foto da tarefa ou colar a matéria para criar seu jogo!'
+              : 'Envie qualquer documento, foto, áudio ou link e a gente transforma em um jogo de aprendizado interativo'}
           </p>
         </div>
 
@@ -53,26 +71,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="flex-1 px-4 pt-3 pb-24 max-w-lg mx-auto w-full space-y-4">
-      {/* Banner da Arena DuoNerd */}
-      <div
-        onClick={onOpenArena}
-        className="bg-gradient-to-r from-[#19232C] to-[#1E2D24] border border-[#9BE529]/25 rounded-2xl p-3.5 flex items-center justify-between cursor-pointer hover:border-[#9BE529]/50 transition"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#9BE529]/15 flex items-center justify-center shrink-0">
-            <Swords className="w-5 h-5 text-[#9BE529]" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-white">Arena DuoNerd • Paulo vs Isabela</div>
-            <div className="text-[11px] text-slate-400">
-              Veja quem está liderando o domínio em cada trilha
+      {isDuda ? (
+        <div className="bg-gradient-to-r from-[#262112] to-[#19232C] border border-[#F5B82E]/40 rounded-2xl p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F5B82E]/20 flex items-center justify-center shrink-0">
+              <Star className="w-6 h-6 text-[#F5B82E] fill-[#F5B82E]" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-[#F5B82E]">
+                Quadro de Estrelas da Duda
+              </div>
+              <div className="text-[11px] text-slate-300 mt-0.5">
+                Acerte 60% ou mais na lição para ganhar +1 ⭐
+              </div>
             </div>
           </div>
+          <div className="text-lg font-extrabold text-[#F5B82E]">{starsCount} ⭐</div>
         </div>
-        <span className="text-[11px] font-bold text-[#9BE529]">Abrir →</span>
-      </div>
+      ) : (
+        <div
+          onClick={onOpenArena}
+          className="bg-gradient-to-r from-[#19232C] to-[#1E2D24] border border-[#9BE529]/25 rounded-2xl p-3.5 flex items-center justify-between cursor-pointer hover:border-[#9BE529]/50 transition"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#9BE529]/15 flex items-center justify-center shrink-0">
+              <Swords className="w-5 h-5 text-[#9BE529]" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Arena DuoNerd • Paulo vs Isabela</div>
+              <div className="text-[11px] text-slate-400">
+                Veja quem está liderando o domínio em cada trilha
+              </div>
+            </div>
+          </div>
+          <span className="text-[11px] font-bold text-[#9BE529]">Abrir →</span>
+        </div>
+      )}
 
-      {/* Card de Revisão Diária Inteligente (SRS) */}
       {dueItems.length > 0 && (
         <div
           onClick={onStartDailyReview}
@@ -100,12 +135,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       <div className="flex items-center justify-between pt-1">
         <h2 className="text-xs font-bold tracking-wider text-slate-400 uppercase">
-          Trilhas da Dupla ({tracks.length})
+          {isDuda ? `Missões da Duda (${visibleTracks.length})` : `Trilhas da Dupla (${visibleTracks.length})`}
         </h2>
       </div>
 
       <div className="space-y-3">
-        {tracks.map((track) => {
+        {visibleTracks.map((track) => {
           const stats = computeTrackStats(track, activeUser);
           return (
             <div
@@ -143,7 +178,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div className="mt-3">
                 <div className="flex justify-between text-[11px] mb-1">
                   <span className="text-slate-400">
-                    Domínio ({activeUser === 'paulo' ? 'Paulo' : 'Isabela'})
+                    Domínio ({getUserDisplayName(activeUser)})
                   </span>
                   <span className="text-[#9BE529] font-bold">{stats.masteryPercent}%</span>
                 </div>
@@ -159,7 +194,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })}
       </div>
 
-      {/* Botão Flutuante + */}
       <button
         onClick={onOpenNewTrack}
         aria-label="Nova trilha"

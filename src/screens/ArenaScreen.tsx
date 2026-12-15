@@ -21,6 +21,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({ tracks, onBack, onSele
 
   const pauloXp = pauloStats?.xp || 0;
   const isabelaXp = isabelaStats?.xp || 0;
+  const adultTracks = tracks.filter((t) => !t.isKidsTrack);
 
   return (
     <div className="min-h-screen bg-[#0D1318] text-white max-w-lg mx-auto w-full flex flex-col">
@@ -35,7 +36,6 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({ tracks, onBack, onSele
       </header>
 
       <div className="p-4 space-y-6 flex-1 overflow-y-auto">
-        {/* Placar Geral */}
         <div className="grid grid-cols-2 gap-3">
           <div className="bg-[#19232C] rounded-2xl p-4 border border-[#9BE529]/30 text-center space-y-1">
             <div className="text-xs font-bold text-[#9BE529] uppercase">Paulo</div>
@@ -62,13 +62,12 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({ tracks, onBack, onSele
           </div>
         </div>
 
-        {/* Comparativo por Trilha */}
         <div className="space-y-3">
           <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Trophy className="w-3.5 h-3.5 text-[#F5B82E]" /> Disputa por Trilha
           </h2>
 
-          {tracks.map((track) => {
+          {adultTracks.map((track) => {
             const pStats = computeTrackStats(track, 'paulo');
             const iStats = computeTrackStats(track, 'isabela');
 

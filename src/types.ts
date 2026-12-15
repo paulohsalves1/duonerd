@@ -1,4 +1,4 @@
-export type UserId = 'paulo' | 'isabela';
+export type UserId = 'paulo' | 'isabela' | 'duda';
 
 export type MasteryStatus = 'desconhecido' | 'aprendido' | 'consolidado' | 'dominado';
 
@@ -35,6 +35,7 @@ export interface Track {
   summary?: string;
   createdAt: number;
   createdBy: string;
+  isKidsTrack?: boolean;
   topics: Topic[];
   questions: Question[];
 }
@@ -42,6 +43,7 @@ export interface Track {
 export interface UserStats {
   name: string;
   xp: number;
+  stars?: number;
   streak: number;
   lastStudyDate: string | null;
   soundEnabled: boolean;

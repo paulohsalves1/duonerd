@@ -5,6 +5,9 @@ import {
   Camera,
   Youtube,
   Type,
+  Mic,
+  Square,
+  Upload,
   ChevronRight,
   X,
   Loader2,
@@ -19,6 +22,7 @@ interface NewTrackModalProps {
   onClose: () => void;
   onTrackCreated: (track: Track) => void;
   currentUser: string;
+  isKidsMode?: boolean;
   modalTitle?: string;
 }
 
@@ -27,21 +31,32 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
   onClose,
   onTrackCreated,
   currentUser,
+  isKidsMode = false,
   modalTitle = 'Nova trilha'
 }) => {
-  const [mode, setMode] = useState<'menu' | 'text' | 'link'>('menu');
+  const [mode, setMode] = useState<'menu' | 'text' | 'link' | 'audio'>('menu');
   const [textInput, setTextInput] = useState('');
   const [linkInput, setLinkInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  // Gravação de áudio
+  const [recording, setRecording] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
   const docInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
   const resetAndClose = () => {
+    if (recording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+    }
+    setRecording(false);
     setMode('menu');
     setTextInput('');
     setLinkInput('');
@@ -50,7 +65,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
     onClose();
   };
 
-  const fileToBase64 = (file: File): Promise<string> =>
+  const blobToBase64 = (blob: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
@@ -58,10 +73,10 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
         resolve(res.split(',')[1]);
       };
       reader.onerror = reject;
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(blob);
     });
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, fallbackMime = 'application/pdf') => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -69,15 +84,16 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
       setLoading(true);
       setError(null);
       setStatusMsg(`Lendo "${file.name}" e montando questões com IA...`);
-      const base64 = await fileToBase64(file);
+      const base64 = await blobToBase64(file);
       const track = await generateStudyTrack({
         titleHint: file.name.replace(/\.[^/.]+$/, ''),
         fileData: {
-          mimeType: file.type || 'application/pdf',
+          mimeType: file.type || fallbackMime,
           base64,
           fileName: file.name
         },
-        createdBy: currentUser
+        createdBy: currentUser,
+        isKidsMode
       });
       onTrackCreated(track);
       resetAndClose();
@@ -85,6 +101,59 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
       setError(err instanceof Error ? err.message : 'Erro ao processar arquivo.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStartRecording = async () => {
+    try {
+      setError(null);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (audioBlob.size < 500) return;
+
+        try {
+          setLoading(true);
+          setStatusMsg('Ouvindo sua gravação e criando trilha de estudos...');
+          const base64 = await blobToBase64(audioBlob);
+          const track = await generateStudyTrack({
+            titleHint: 'Resumo Gravado por Voz',
+            fileData: {
+              mimeType: audioBlob.type || 'audio/webm',
+              base64,
+              fileName: 'gravacao.webm'
+            },
+            createdBy: currentUser,
+            isKidsMode
+          });
+          onTrackCreated(track);
+          resetAndClose();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Erro ao processar áudio.');
+          setLoading(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setError('Não foi possível acessar o microfone. Verifique as permissões.');
+    }
+  };
+
+  const handleStopRecording = () => {
+    if (mediaRecorderRef.current && recording) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
     }
   };
 
@@ -108,7 +177,8 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
           base64: photo.base64String,
           fileName: 'camera.jpg'
         },
-        createdBy: currentUser
+        createdBy: currentUser,
+        isKidsMode
       });
       onTrackCreated(track);
       resetAndClose();
@@ -126,7 +196,8 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
       setStatusMsg('Extraindo conceitos e criando sua trilha...');
       const track = await generateStudyTrack({
         textContent: textInput,
-        createdBy: currentUser
+        createdBy: currentUser,
+        isKidsMode
       });
       onTrackCreated(track);
       resetAndClose();
@@ -145,7 +216,8 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
       setStatusMsg('Analisando conteúdo do link/assunto com IA...');
       const track = await generateStudyTrack({
         textContent: `Crie uma trilha de estudos completa baseada no conteúdo/tema desta URL: ${linkInput.trim()}`,
-        createdBy: currentUser
+        createdBy: currentUser,
+        isKidsMode
       });
       onTrackCreated(track);
       resetAndClose();
@@ -160,7 +232,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
     <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-sm">
       <div className="flex-1" onClick={!loading ? resetAndClose : undefined} />
 
-      <div className="bg-[#161F27] rounded-t-3xl px-5 pt-3 pb-8 border-t border-white/10 shadow-2xl max-w-lg w-full mx-auto">
+      <div className="bg-[#161F27] rounded-t-3xl px-5 pt-3 pb-8 border-t border-white/10 shadow-2xl max-w-lg w-full mx-auto max-h-[90vh] overflow-y-auto">
         <div className="w-10 h-1 bg-slate-600 rounded-full mx-auto mb-4" />
 
         <div className="flex items-center justify-between mb-5">
@@ -174,7 +246,9 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
           ) : (
             <div className="w-10" />
           )}
-          <h2 className="text-lg font-bold">{modalTitle}</h2>
+          <h2 className="text-lg font-bold">
+            {isKidsMode ? `${modalTitle} (Duda ⭐)` : modalTitle}
+          </h2>
           <button
             onClick={resetAndClose}
             disabled={loading}
@@ -189,14 +263,21 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
           type="file"
           accept=".pdf,.txt,.md,.csv,application/pdf,text/plain"
           className="hidden"
-          onChange={handleFileUpload}
+          onChange={(e) => handleFileUpload(e, 'application/pdf')}
         />
         <input
           ref={photoInputRef}
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={handleFileUpload}
+          onChange={(e) => handleFileUpload(e, 'image/jpeg')}
+        />
+        <input
+          ref={audioInputRef}
+          type="file"
+          accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"
+          className="hidden"
+          onChange={(e) => handleFileUpload(e, 'audio/mp3')}
         />
 
         {loading ? (
@@ -205,23 +286,23 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
               <Loader2 className="w-8 h-8 text-[#9BE529] animate-spin" />
             </div>
             <div>
-              <p className="font-semibold text-white">Gerando conteúdo...</p>
+              <p className="font-semibold text-white">Gerando conteúdo com IA...</p>
               <p className="text-xs text-slate-400 mt-1 max-w-xs">{statusMsg}</p>
             </div>
           </div>
         ) : mode === 'menu' ? (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <button
               onClick={() => docInputRef.current?.click()}
-              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-4 flex items-center justify-between text-left border border-white/5"
+              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center justify-between text-left border border-white/5"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#141D24] flex items-center justify-center shrink-0">
-                  <FileText className="w-6 h-6 text-sky-400" />
+                  <FileText className="w-5 h-5 text-sky-400" />
                 </div>
                 <div>
                   <div className="font-semibold text-sm text-white">Documento</div>
-                  <div className="text-[11px] font-medium text-slate-400 tracking-wide mt-0.5">
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">
                     PDF, TXT, RESUMOS
                   </div>
                 </div>
@@ -231,15 +312,15 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
 
             <button
               onClick={() => photoInputRef.current?.click()}
-              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-4 flex items-center justify-between text-left border border-white/5"
+              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center justify-between text-left border border-white/5"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#141D24] flex items-center justify-center shrink-0">
-                  <ImageIcon className="w-6 h-6 text-emerald-400" />
+                  <ImageIcon className="w-5 h-5 text-emerald-400" />
                 </div>
                 <div>
                   <div className="font-semibold text-sm text-white">Foto ou Print</div>
-                  <div className="text-[11px] font-medium text-slate-400 tracking-wide mt-0.5">
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">
                     GALERIA OU CAPTURA DE TELA
                   </div>
                 </div>
@@ -249,15 +330,15 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
 
             <button
               onClick={handleTakePhoto}
-              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-4 flex items-center justify-between text-left border border-white/5"
+              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center justify-between text-left border border-white/5"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#141D24] flex items-center justify-center shrink-0">
-                  <Camera className="w-6 h-6 text-amber-400" />
+                  <Camera className="w-5 h-5 text-amber-400" />
                 </div>
                 <div>
                   <div className="font-semibold text-sm text-white">Câmera</div>
-                  <div className="text-[11px] font-medium text-slate-400 tracking-wide mt-0.5">
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">
                     FOTOGRAFAR PÁGINA OU CADERNO
                   </div>
                 </div>
@@ -266,16 +347,34 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
             </button>
 
             <button
-              onClick={() => setMode('link')}
-              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-4 flex items-center justify-between text-left border border-white/5"
+              onClick={() => setMode('audio')}
+              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center justify-between text-left border border-white/5"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#141D24] flex items-center justify-center shrink-0">
-                  <Youtube className="w-6 h-6 text-rose-500" />
+                  <Mic className="w-5 h-5 text-[#9BE529]" />
+                </div>
+                <div>
+                  <div className="font-semibold text-sm text-white">Áudio ou Gravação</div>
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">
+                    GRAVAR VOZ OU ENVIAR MP3 / M4A
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-slate-500" />
+            </button>
+
+            <button
+              onClick={() => setMode('link')}
+              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center justify-between text-left border border-white/5"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#141D24] flex items-center justify-center shrink-0">
+                  <Youtube className="w-5 h-5 text-rose-500" />
                 </div>
                 <div>
                   <div className="font-semibold text-sm text-white">Site ou link do YouTube</div>
-                  <div className="text-[11px] font-medium text-slate-400 tracking-wide mt-0.5">
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">
                     INSIRA QUALQUER URL OU TEMA DE VÍDEO
                   </div>
                 </div>
@@ -285,15 +384,15 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
 
             <button
               onClick={() => setMode('text')}
-              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-4 flex items-center justify-between text-left border border-white/5"
+              className="w-full bg-[#1F2B36] hover:bg-[#263542] active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center justify-between text-left border border-white/5"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#141D24] flex items-center justify-center shrink-0">
-                  <Type className="w-6 h-6 text-purple-400" />
+                  <Type className="w-5 h-5 text-purple-400" />
                 </div>
                 <div>
                   <div className="font-semibold text-sm text-white">Colar Texto ou Resumo</div>
-                  <div className="text-[11px] font-medium text-slate-400 tracking-wide mt-0.5">
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">
                     IDEAL PARA ANOTAÇÕES RÁPIDAS NO PC
                   </div>
                 </div>
@@ -301,13 +400,50 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
               <ChevronRight className="w-5 h-5 text-slate-500" />
             </button>
           </div>
+        ) : mode === 'audio' ? (
+          <div className="space-y-4 py-2">
+            <div className="bg-[#0D1318] border border-white/10 rounded-2xl p-5 text-center space-y-4">
+              <p className="text-xs text-slate-300">
+                Grave uma explicação da matéria em voz alta ou envie um arquivo de áudio de aula:
+              </p>
+
+              {!recording ? (
+                <button
+                  onClick={handleStartRecording}
+                  className="w-full py-3.5 rounded-2xl bg-[#9BE529] text-[#0D1318] font-extrabold text-xs flex items-center justify-center gap-2"
+                >
+                  <Mic className="w-4 h-4" />
+                  INICIAR GRAVAÇÃO DE VOZ
+                </button>
+              ) : (
+                <button
+                  onClick={handleStopRecording}
+                  className="w-full py-3.5 rounded-2xl bg-rose-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 animate-pulse"
+                >
+                  <Square className="w-4 h-4 fill-white" />
+                  PARAR E GERAR TRILHA
+                </button>
+              )}
+
+              <div className="text-[11px] text-slate-500">ou</div>
+
+              <button
+                onClick={() => audioInputRef.current?.click()}
+                disabled={recording}
+                className="w-full py-3 rounded-2xl bg-[#19232C] hover:bg-[#222F3B] border border-white/10 text-xs font-bold text-slate-200 flex items-center justify-center gap-2 disabled:opacity-40"
+              >
+                <Upload className="w-4 h-4 text-sky-400" />
+                ENVIAR ARQUIVO DE ÁUDIO (.MP3, .M4A)
+              </button>
+            </div>
+          </div>
         ) : mode === 'text' ? (
           <div className="space-y-4">
             <textarea
               rows={6}
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              placeholder="Cole aqui o texto da aula, resumo ou matéria que Paulo e Isabela querem estudar..."
+              placeholder="Cole aqui o texto da aula, resumo ou matéria..."
               className="w-full bg-[#0D1318] border border-white/10 rounded-2xl p-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#9BE529]"
             />
             <button

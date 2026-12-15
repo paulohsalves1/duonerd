@@ -15,10 +15,11 @@ import { getUserDisplayName } from './gameEngine';
 const LOCAL_TRACKS_KEY = 'duonerd_tracks_v1';
 const LOCAL_STATS_KEY = 'duonerd_stats_v1';
 
-function getDefaultStats(userId: UserId): UserStats {
+export function getDefaultStats(userId: UserId): UserStats {
   return {
     name: getUserDisplayName(userId),
     xp: 0,
+    stars: 0,
     streak: 0,
     lastStudyDate: null,
     soundEnabled: true,

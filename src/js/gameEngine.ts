@@ -2,7 +2,9 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { MasteryStatus, Question, Track, UserId, UserStats } from '../types';
 
 export function getUserDisplayName(user: UserId): string {
-  return user === 'paulo' ? 'Paulo' : 'Isabela';
+  if (user === 'paulo') return 'Paulo';
+  if (user === 'isabela') return 'Isabela';
+  return 'Duda';
 }
 
 export function calculateLevel(xp: number) {
@@ -89,6 +91,27 @@ export function updateStreak(stats: UserStats): UserStats {
   };
 }
 
+export async function notifyRoutineWebhook(trackTitle: string, starsTotal: number) {
+  const webhookUrl = (localStorage.getItem('duonerd_routine_webhook') || '').trim();
+  if (!webhookUrl) return;
+  try {
+    await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'duda_star_earned',
+        child: 'Duda',
+        starsEarned: 1,
+        totalStars: starsTotal,
+        trackTitle,
+        timestamp: new Date().toISOString()
+      })
+    });
+  } catch (err) {
+    console.warn('Falha ao enviar webhook para App de Rotina:', err);
+  }
+}
+
 export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: UserStats) {
   if (stats.hapticsEnabled) {
     try {
@@ -137,11 +160,14 @@ export interface ReviewItem {
 }
 
 export function getDueReviewItems(tracks: Track[], user: UserId): ReviewItem[] {
+  const relevantTracks = tracks.filter((t) =>
+    user === 'duda' ? Boolean(t.isKidsTrack) : !t.isKidsTrack
+  );
   const items: ReviewItem[] = [];
   const now = Date.now();
   const ONE_DAY = 24 * 60 * 60 * 1000;
 
-  for (const track of tracks) {
+  for (const track of relevantTracks) {
     for (const q of track.questions) {
       const status = getQuestionStatusForUser(q, user);
       const lastRev = q.lastReviewedAt?.[user] || 0;

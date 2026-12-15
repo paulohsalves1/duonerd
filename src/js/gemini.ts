@@ -26,6 +26,7 @@ export interface MaterialInput {
     fileName: string;
   };
   createdBy: string;
+  isKidsMode?: boolean;
 }
 
 export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
@@ -44,8 +45,13 @@ export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
     }
   });
 
+  const kidsInstruction = input.isKidsMode
+    ? `
+ATENÇÃO MODO INFANTIL (DUDA): Adapte a linguagem para uma criança de 7 a 10 anos! Use perguntas divertidas, encorajadoras, claras e objetivas (prefira "multiple_choice" com 4 opções bem distintas e 1 ou 2 "fill_blank" simples). Evite jargões difíceis.`
+    : '';
+
   const systemPrompt = `Você é o motor pedagógico do aplicativo DuoNerd.
-Analise o material de estudo enviado e gere uma trilha estruturada de aprendizado ativo em Português do Brasil.
+Analise o material de estudo enviado (pode ser texto, PDF, imagem ou gravação de áudio) e gere uma trilha estruturada de aprendizado ativo em Português do Brasil.${kidsInstruction}
 Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
 {
   "title": "Título curto e claro da trilha",
@@ -84,7 +90,7 @@ Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
 }
 Regras:
 - Crie entre 2 e 4 tópicos lógicos.
-- Crie entre 8 e 15 questões variadas cobrindo todos os tópicos (maioria "multiple_choice", algumas "fill_blank" e 1 ou 2 "open_ended").
+- Crie entre 8 e 15 questões variadas cobrindo todos os tópicos.
 - Em "multiple_choice", "correctAnswer" DEVE ser idêntico a uma das 4 strings de "options".`;
 
   const parts: Array<string | { inlineData: { mimeType: string; data: string } }> = [
@@ -92,7 +98,8 @@ Regras:
   ];
 
   if (input.textContent) {
-    parts.push(`Material de estudo:\n${input.textContent}`);
+    parts.push(`Material de estudo:
+${input.textContent}`);
   }
 
   if (input.fileData) {
@@ -137,9 +144,32 @@ Regras:
     summary: parsed.summary || '',
     createdAt: Date.now(),
     createdBy: input.createdBy,
+    isKidsTrack: Boolean(input.isKidsMode),
     topics,
     questions
   };
+}
+
+export async function generateTrackSummary(track: Track): Promise<string> {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    return track.questions.map((q) => `• ${q.prompt} → ${q.correctAnswer}`).join('
+');
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+  const content = track.questions
+    .map((q) => `Pergunta: ${q.prompt} | Resposta: ${q.correctAnswer} | Nota: ${q.explanation}`)
+    .join('
+');
+
+  const res = await model.generateContent(
+    `Crie um resumo didático, organizado em tópicos curtos e claros em Português, cobrindo todos estes conceitos da trilha "${track.title}":
+
+${content}`
+  );
+  return res.response.text();
 }
 
 export async function evaluateOpenAnswer(

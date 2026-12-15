@@ -176,7 +176,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-[#0D1318] text-white flex flex-col justify-between max-w-lg mx-auto w-full">
-      {/* Barra Superior */}
       <header className="flex items-center gap-3 px-4 py-4">
         <button
           onClick={onExit}
@@ -206,7 +205,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         </button>
       </header>
 
-      {/* Enunciado e Opções */}
       <main className="flex-1 px-5 py-4 flex flex-col justify-start space-y-6 overflow-y-auto">
         <div>
           <span className="text-xs text-slate-400 font-medium">
@@ -266,7 +264,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         )}
       </main>
 
-      {/* Rodapé: Botão Verificar ou Feedback */}
       <footer className="p-4 border-t border-white/5 bg-[#0D1318]">
         {!checked ? (
           <button

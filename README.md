@@ -1,4 +1,9 @@
-# DuoNerd v0.9
+# DuoNerd v1.0
 
-Aplicativo modular de estudos gamificado com IA para Paulo e Isabela.
-Inclui correção de tipagem TS2339 (`total` em `computeTrackStats`), Revisão Diária SRS, Arena DuoNerd, Modo Claro/Escuro e Exportação de Caderno PDF.
+Aplicativo completo de estudos gamificado com IA para Paulo, Isabela e Duda.
+Inclui:
+- Ícone Coruja Nerd (Opção 4)
+- Login seguro com E-mail e Senha (Firebase Auth)
+- Perfis Paulo, Isabela e Duda (Modo Infantil com Estrelas + Webhook para App de Rotina)
+- Quiz, Flashcards 3D, Simulado Cronometrado, Associação (Ligar Colunas), Resumo IA e Revisão Diária (SRS)
+- Trilhas Multi-Arquivo (+ Material), Gravação/Upload de Áudio, Exportação PDF e Modo Claro/Escuro
