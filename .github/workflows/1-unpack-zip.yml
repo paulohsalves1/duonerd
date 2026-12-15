@@ -28,9 +28,12 @@ jobs:
           ZIP_FILE=$(ls duonerd-*.zip 2>/dev/null | head -n 1)
           if [ -n "$ZIP_FILE" ]; then
             unzip -o "$ZIP_FILE" -d temp_extract
-            rm -rf temp_extract/.github
+            # aceita ZIP com ou sem pasta raiz (ex.: duonerd-main/)
+            ROOT=$(dirname "$(find temp_extract -name package.json -not -path '*/node_modules/*' | head -n 1)")
+            test -f "$ROOT/package.json"
+            rm -rf "$ROOT/.github"
             rm -rf src
-            cp -rf temp_extract/. .
+            cp -rf "$ROOT/." .
             rm -rf temp_extract "$ZIP_FILE"
           fi
 
@@ -53,6 +56,8 @@ jobs:
     steps:
       - name: Checkout do código atualizado
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: Configurar Node.js 20
         uses: actions/setup-node@v4
@@ -70,7 +75,6 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
         run: npm run build
 
       - name: Configurar GitHub Pages
