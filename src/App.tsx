@@ -15,9 +15,9 @@ import {
 import {
   getDueReviewItems,
   getUserDisplayName,
-  notifyRoutineWebhook,
   updateStreak
 } from './js/gameEngine';
+import { sendStarToRotina } from './js/rotina';
 import { syncGeminiKey } from './js/gemini';
 import { resolveUserIdFromEmail, subscribeToAuth } from './js/auth';
 import { Header } from './components/Header';
@@ -151,7 +151,7 @@ export default function App() {
     };
     await handleUpdateStats(nextStats);
     if (earnedStar && activeUser === 'duda') {
-      await notifyRoutineWebhook(trackTitle, nextStars);
+      void sendStarToRotina(trackTitle);
     }
   };
 

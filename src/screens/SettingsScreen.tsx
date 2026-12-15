@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Key, Check, LogOut, Mail, Webhook } from 'lucide-react';
+import { ArrowLeft, Key, Check, LogOut, Mail } from 'lucide-react';
 import { UserId, UserStats } from '../types';
 import { saveManualGeminiKey } from '../js/gemini';
 import { logoutUser } from '../js/auth';
@@ -30,11 +30,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   );
   const [savedEmails, setSavedEmails] = useState(false);
 
-  const [webhookUrl, setWebhookUrl] = useState(
-    () => localStorage.getItem('duonerd_routine_webhook') || ''
-  );
-  const [savedWebhook, setSavedWebhook] = useState(false);
-
   const handleSaveKey = () => {
     saveManualGeminiKey(apiKey).catch(() =>
       alert('A chave ficou só neste aparelho. Confira as regras do Firestore.')
@@ -48,12 +43,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     localStorage.setItem('duonerd_duda_email', dudaEmail.trim());
     setSavedEmails(true);
     setTimeout(() => setSavedEmails(false), 2000);
-  };
-
-  const handleSaveWebhook = () => {
-    localStorage.setItem('duonerd_routine_webhook', webhookUrl.trim());
-    setSavedWebhook(true);
-    setTimeout(() => setSavedWebhook(false), 2000);
   };
 
   return (
@@ -81,36 +70,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </button>
         </section>
 
-        {/* Integração Webhook App de Rotina (Duda) */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Webhook className="w-3.5 h-3.5 text-[#F5B82E]" /> Vínculo App de Rotina (Estrelas da Duda)
-          </h2>
-          <div className="bg-[#19232C] rounded-2xl p-4 border border-white/5 space-y-3">
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Cole a URL do Webhook do seu App de Rotina para enviar +1 ⭐ automaticamente quando a Duda concluir uma missão:
-            </p>
-            <input
-              type="url"
-              value={webhookUrl}
-              onChange={(e) => setWebhookUrl(e.target.value)}
-              placeholder="https://seu-app-rotina.com/api/stars"
-              className="w-full bg-[#0D1318] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#F5B82E]"
-            />
-            <button
-              onClick={handleSaveWebhook}
-              className="w-full py-2.5 rounded-xl bg-[#F5B82E] text-[#0D1318] font-bold text-xs flex items-center justify-center gap-1.5"
-            >
-              {savedWebhook ? (
-                <>
-                  <Check className="w-4 h-4" /> Webhook salvo!
-                </>
-              ) : (
-                'Salvar Vínculo de Estrelas'
-              )}
-            </button>
-          </div>
-        </section>
 
         {/* Vincular e-mails */}
         <section className="space-y-2">

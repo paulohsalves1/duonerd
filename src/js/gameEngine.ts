@@ -113,27 +113,6 @@ export function updateStreak(stats: UserStats): UserStats {
   };
 }
 
-export async function notifyRoutineWebhook(trackTitle: string, starsTotal: number) {
-  const webhookUrl = (localStorage.getItem('duonerd_routine_webhook') || '').trim();
-  if (!webhookUrl) return;
-  try {
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        event: 'duda_star_earned',
-        child: 'Duda',
-        starsEarned: 1,
-        totalStars: starsTotal,
-        trackTitle,
-        timestamp: new Date().toISOString()
-      })
-    });
-  } catch (err) {
-    console.warn('Falha ao enviar webhook para App de Rotina:', err);
-  }
-}
-
 let audioCtx: AudioContext | null = null;
 
 export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: UserStats) {
