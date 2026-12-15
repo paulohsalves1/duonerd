@@ -153,14 +153,14 @@ ${input.textContent}`);
 export async function generateTrackSummary(track: Track): Promise<string> {
   const apiKey = getApiKey();
   if (!apiKey) {
-    return track.questions.map((q) => `• ${q.prompt} → ${q.correctAnswer}`).join('');
+    return track.questions.map((q) => `• ${q.prompt} → ${q.correctAnswer}`).join('\n')
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+  const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash-lite' });
   const content = track.questions
     .map((q) => `Pergunta: ${q.prompt} | Resposta: ${q.correctAnswer} | Nota: ${q.explanation}`)
-    .join('');
+    .join('\n')
 
   const res = await model.generateContent(
     `Crie um resumo didático, organizado em tópicos curtos e claros em Português, cobrindo todos estes conceitos da trilha "${track.title}":
