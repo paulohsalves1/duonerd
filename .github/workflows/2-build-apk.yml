@@ -26,6 +26,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Instalar dependências
         run: npm install
 
@@ -37,6 +40,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
         run: npm run build
 
       - name: Adicionar e sincronizar Android (Capacitor)
@@ -44,25 +48,42 @@ jobs:
           rm -rf android
           npx cap add android
           npx cap sync android
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
 
-      - name: Ícone do app
-        run: npx --yes @capacitor/assets@3.0.5 generate --android --iconBackgroundColor '#0D1318' --iconBackgroundColorDark '#0D1318' --splashBackgroundColor '#0D1318' --splashBackgroundColorDark '#0D1318'
-
-      - name: Chave de assinatura fixa
+      - name: Configurar assinatura fixa, versão e compilar APK
         env:
-          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          ASSINATURA_SENHA: ${{ secrets.KEYSTORE_SENHA }}
         run: |
-          if [ -n "$KEYSTORE" ]; then
-            mkdir -p ~/.android
-            echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
-          else
-            echo "::warning::DEBUG_KEYSTORE_BASE64 ausente; o APK nao atualizara o anterior"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$ASSINATURA_SENHA" ]; then
+            echo "::error::Cadastre os secrets KEYSTORE_BASE64 e KEYSTORE_SENHA no repositório"
+            exit 1
           fi
 
-      - name: Compilar APK Debug
-        working-directory: android
-        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/familia.p12"
+          export ASSINATURA_ARQUIVO="$RUNNER_TEMP/familia.p12"
+          export ASSINATURA_ALIAS=$(keytool -list -v -keystore "$ASSINATURA_ARQUIVO" -storepass "$ASSINATURA_SENHA" -storetype PKCS12 | grep -m 1 "Alias name:" | cut -d ":" -f 2 | xargs)
+
+          sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \".*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+
+          python3 -c '
+          with open("android/app/build.gradle", "r") as f:
+              content = f.read()
+          signing = """    signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("ASSINATURA_ARQUIVO"))
+                      storePassword System.getenv("ASSINATURA_SENHA")
+                      keyAlias System.getenv("ASSINATURA_ALIAS")
+                      keyPassword System.getenv("ASSINATURA_SENHA")
+                  }
+              }
+              defaultConfig {"""
+          content = content.replace("    defaultConfig {", signing, 1)
+          with open("android/app/build.gradle", "w") as f:
+              f.write(content)
+          '
+
+          cd android
           chmod +x gradlew
           ./gradlew assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/DuoNerd.apk
