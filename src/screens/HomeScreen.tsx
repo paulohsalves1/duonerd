@@ -49,11 +49,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </>
             )}
           </h1>
-          <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-            {isDuda
-              ? 'Peça para o papai ou a mamãe tirar foto da tarefa ou colar a matéria para criar seu jogo!'
-              : 'Envie qualquer documento, foto, áudio ou link e a gente transforma em um jogo de aprendizado interativo'}
-          </p>
+          {!isDuda && (
+            <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+              Envie qualquer documento, foto, áudio ou link e a gente transforma em um jogo de aprendizado interativo
+            </p>
+          )}
         </div>
 
         <ChevronDown className="w-5 h-5 text-[#9BE529] mb-4 animate-bounce" />
