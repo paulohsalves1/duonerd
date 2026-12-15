@@ -15,7 +15,7 @@ import { getUserDisplayName } from './gameEngine';
 const LOCAL_TRACKS_KEY = 'duonerd_tracks_v1';
 const LOCAL_STATS_KEY = 'duonerd_stats_v1';
 
-export function getDefaultStats(userId: UserId): UserStats {
+function getDefaultStats(userId: UserId): UserStats {
   return {
     name: getUserDisplayName(userId),
     xp: 0,
@@ -72,20 +72,15 @@ export async function removeTrack(trackId: string): Promise<void> {
   }
 }
 
-export async function loadUserStats(userId: UserId): Promise<UserStats> {
-  const fallback = getDefaultStats(userId);
+export async function loadUserStats(userId: UserId = 'paulo'): Promise<UserStats> {
   const localRaw = localStorage.getItem(`${LOCAL_STATS_KEY}_${userId}`);
-  const localStats: UserStats = localRaw ? { ...fallback, ...JSON.parse(localRaw) } : fallback;
+  const localStats: UserStats = localRaw ? JSON.parse(localRaw) : getDefaultStats(userId);
 
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDoc(doc(db, 'users', userId));
       if (snap.exists()) {
-        const merged: UserStats = {
-          ...localStats,
-          ...(snap.data() as UserStats),
-          name: getUserDisplayName(userId)
-        };
+        const merged = { ...localStats, ...(snap.data() as UserStats) };
         localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(merged));
         return merged;
       }
@@ -94,16 +89,15 @@ export async function loadUserStats(userId: UserId): Promise<UserStats> {
     }
   }
 
-  return { ...localStats, name: getUserDisplayName(userId) };
+  return localStats;
 }
 
-export async function saveUserStats(stats: UserStats, userId: UserId): Promise<void> {
-  const cleanStats: UserStats = { ...stats, name: getUserDisplayName(userId) };
-  localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(cleanStats));
+export async function saveUserStats(stats: UserStats, userId: UserId = 'paulo'): Promise<void> {
+  localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(stats));
 
   if (isFirebaseConfigured && db) {
     try {
-      await setDoc(doc(db, 'users', userId), cleanStats, { merge: true });
+      await setDoc(doc(db, 'users', userId), stats, { merge: true });
     } catch (err) {
       console.warn('Erro ao salvar perfil no Firebase:', err);
     }

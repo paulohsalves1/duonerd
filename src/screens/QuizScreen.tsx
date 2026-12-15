@@ -71,7 +71,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     if (currentQuestion.type === 'multiple_choice') {
       if (!selectedOption) return;
       correct =
-        selectedOption.trim().toLowerCase() === currentQuestion.correctAnswer.trim().toLowerCase();
+        selectedOption.trim().toLowerCase() ===
+        currentQuestion.correctAnswer.trim().toLowerCase();
     } else if (currentQuestion.type === 'fill_blank') {
       if (!textAnswer.trim()) return;
       correct =
@@ -104,7 +105,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
     const currentStatus = getQuestionStatusForUser(currentQuestion, activeUser);
     const nextStatus = getNextMasteryStatus(currentStatus, correct);
-    const prevUserCorrect = currentQuestion.userProgress?.[activeUser]?.correctCount || 0;
+    const prevUserCount =
+      currentQuestion.userProgress?.[activeUser]?.correctCount ?? currentQuestion.correctCount ?? 0;
+    const nextUserCount = correct ? prevUserCount + 1 : prevUserCount;
 
     setQuestions((prev) =>
       prev.map((q) =>
@@ -112,12 +115,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           ? {
               ...q,
               status: nextStatus,
-              correctCount: correct ? q.correctCount + 1 : q.correctCount,
+              correctCount: nextUserCount,
+              lastReviewedAt: {
+                ...(q.lastReviewedAt || {}),
+                [activeUser]: Date.now()
+              },
               userProgress: {
                 ...(q.userProgress || {}),
                 [activeUser]: {
                   status: nextStatus,
-                  correctCount: correct ? prevUserCorrect + 1 : prevUserCorrect
+                  correctCount: nextUserCount
                 }
               }
             }
@@ -259,7 +266,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         )}
       </main>
 
-      {/* Rodapé */}
+      {/* Rodapé: Botão Verificar ou Feedback */}
       <footer className="p-4 border-t border-white/5 bg-[#0D1318]">
         {!checked ? (
           <button

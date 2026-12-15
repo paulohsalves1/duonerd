@@ -1,50 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { User } from 'firebase/auth';
-import { Loader2 } from 'lucide-react';
 import { Track, UserId, UserStats } from './types';
-import {
-  getDefaultStats,
-  loadTracks,
-  loadUserStats,
-  removeTrack,
-  saveTrack,
-  saveUserStats
-} from './js/storage';
+import { loadTracks, loadUserStats, removeTrack, saveTrack, saveUserStats } from './js/storage';
 import { getDueReviewItems, getUserDisplayName, updateStreak } from './js/gameEngine';
-import { resolveUserIdFromEmail, subscribeToAuth } from './js/auth';
 import { Header } from './components/Header';
 import { NewTrackModal } from './components/NewTrackModal';
 import { HomeScreen } from './screens/HomeScreen';
 import { TrackDetail } from './screens/TrackDetail';
 import { QuizScreen } from './screens/QuizScreen';
-import { FlashcardsScreen } from './screens/FlashcardsScreen';
-import { SimuladoScreen } from './screens/SimuladoScreen';
-import { MatchingScreen } from './screens/MatchingScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { DuoArenaScreen } from './screens/DuoArenaScreen';
-import { LoginScreen } from './screens/LoginScreen';
+import { ArenaScreen } from './screens/ArenaScreen';
 import { DailyReviewScreen } from './screens/DailyReviewScreen';
 
-type Screen =
-  | 'home'
-  | 'detail'
-  | 'quiz'
-  | 'flashcards'
-  | 'simulado'
-  | 'matching'
-  | 'daily_review'
-  | 'result'
-  | 'settings'
-  | 'arena';
+type Screen = 'home' | 'detail' | 'quiz' | 'result' | 'settings' | 'arena' | 'daily_review';
 
 export default function App() {
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authChecking, setAuthChecking] = useState(true);
-
   const [screen, setScreen] = useState<Screen>('home');
   const [activeUser, setActiveUser] = useState<UserId>('paulo');
-  const [stats, setStats] = useState<UserStats>(() => getDefaultStats('paulo'));
+  const [stats, setStats] = useState<UserStats>({
+    name: 'Paulo',
+    xp: 0,
+    streak: 0,
+    lastStudyDate: null,
+    soundEnabled: true,
+    hapticsEnabled: true,
+    lightMode: false
+  });
   const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<Track | null>(null);
   const [selectedTopicId, setSelectedTopicId] = useState<string | undefined>(undefined);
@@ -58,21 +39,8 @@ export default function App() {
   });
 
   useEffect(() => {
-    const unsubscribe = subscribeToAuth((user) => {
-      setAuthUser(user);
-      if (user) {
-        const detected = resolveUserIdFromEmail(user.email);
-        setActiveUser(detected);
-      }
-      setAuthChecking(false);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!authUser) return;
     loadTracks().then(setTracks);
-  }, [authUser]);
+  }, []);
 
   useEffect(() => {
     if (stats.lightMode) {
@@ -83,30 +51,26 @@ export default function App() {
   }, [stats.lightMode]);
 
   useEffect(() => {
-    if (!authUser) return;
     loadUserStats(activeUser).then((loaded) => {
       setStats({
         ...loaded,
         name: getUserDisplayName(activeUser)
       });
     });
-  }, [activeUser, authUser]);
-
-  if (authChecking) {
-    return (
-      <div className="min-h-screen bg-[#0D1318] text-white flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-[#9BE529] animate-spin" />
-      </div>
-    );
-  }
-
-  if (!authUser) {
-    return <LoginScreen />;
-  }
+  }, [activeUser]);
 
   const handleUpdateStats = async (updated: UserStats) => {
     setStats(updated);
     await saveUserStats(updated, activeUser);
+  };
+
+  const awardXpAndStreak = async (xpEarned: number) => {
+    const streakUpdated = updateStreak(stats);
+    const nextStats: UserStats = {
+      ...streakUpdated,
+      xp: streakUpdated.xp + xpEarned
+    };
+    await handleUpdateStats(nextStats);
   };
 
   const handleTrackCreated = async (newTrack: Track) => {
@@ -116,24 +80,15 @@ export default function App() {
     setScreen('detail');
   };
 
-  const handleUpdateTrack = async (updated: Track) => {
-    await saveTrack(updated);
-    setTracks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-    setSelectedTrack(updated);
+  const handleUpdateTrack = async (updatedTrack: Track) => {
+    await saveTrack(updatedTrack);
+    setTracks((prev) => prev.map((t) => (t.id === updatedTrack.id ? updatedTrack : t)));
+    setSelectedTrack(updatedTrack);
   };
 
   const handleDeleteTrack = async (trackId: string) => {
     await removeTrack(trackId);
     setTracks((prev) => prev.filter((t) => t.id !== trackId));
-  };
-
-  const awardXpAndStreak = async (xpEarned: number) => {
-    if (xpEarned <= 0) return;
-    const streakUpdated = updateStreak(stats);
-    await handleUpdateStats({
-      ...streakUpdated,
-      xp: streakUpdated.xp + xpEarned
-    });
   };
 
   const handleCompleteSession = async (
@@ -149,27 +104,10 @@ export default function App() {
     setScreen('result');
   };
 
-  const handleFinishFlashcards = async (updatedTrack: Track, xpEarned: number) => {
-    await handleUpdateTrack(updatedTrack);
-    await awardXpAndStreak(xpEarned);
-    setScreen('detail');
-  };
-
-  const handleFinishSimulado = async (updatedTrack: Track, xpEarned: number) => {
-    await handleUpdateTrack(updatedTrack);
-    await awardXpAndStreak(xpEarned);
-  };
-
-  const handleCompleteMatching = async (xpEarned: number) => {
-    await awardXpAndStreak(xpEarned);
-    setScreen('detail');
-  };
-
   if (screen === 'settings') {
     return (
       <SettingsScreen
         stats={stats}
-        userEmail={authUser.email || ''}
         activeUser={activeUser}
         onSwitchUser={setActiveUser}
         onUpdateStats={handleUpdateStats}
@@ -180,84 +118,13 @@ export default function App() {
 
   if (screen === 'arena') {
     return (
-      <DuoArenaScreen
+      <ArenaScreen
         tracks={tracks}
         onBack={() => setScreen('home')}
-        onDuelTrack={(track) => {
+        onSelectTrack={(track) => {
           setSelectedTrack(track);
           setScreen('detail');
         }}
-      />
-    );
-  }
-
-  if (screen === 'detail' && selectedTrack) {
-    return (
-      <TrackDetail
-        track={selectedTrack}
-        activeUser={activeUser}
-        currentUserName={stats.name}
-        onBack={() => setScreen('home')}
-        onStartQuiz={(topicId) => {
-          setSelectedTopicId(topicId);
-          setScreen('quiz');
-        }}
-        onStartFlashcards={(topicId) => {
-          setSelectedTopicId(topicId);
-          setScreen('flashcards');
-        }}
-        onStartSimulado={() => setScreen('simulado')}
-        onStartMatching={() => setScreen('matching')}
-        onUpdateTrack={handleUpdateTrack}
-      />
-    );
-  }
-
-  if (screen === 'quiz' && selectedTrack) {
-    return (
-      <QuizScreen
-        track={selectedTrack}
-        topicId={selectedTopicId}
-        activeUser={activeUser}
-        stats={stats}
-        onExit={() => setScreen('detail')}
-        onCompleteSession={handleCompleteSession}
-      />
-    );
-  }
-
-  if (screen === 'flashcards' && selectedTrack) {
-    return (
-      <FlashcardsScreen
-        track={selectedTrack}
-        topicId={selectedTopicId}
-        activeUser={activeUser}
-        stats={stats}
-        onExit={() => setScreen('detail')}
-        onFinishFlashcards={handleFinishFlashcards}
-      />
-    );
-  }
-
-  if (screen === 'simulado' && selectedTrack) {
-    return (
-      <SimuladoScreen
-        track={selectedTrack}
-        activeUser={activeUser}
-        stats={stats}
-        onExit={() => setScreen('detail')}
-        onFinishSimulado={handleFinishSimulado}
-      />
-    );
-  }
-
-  if (screen === 'matching' && selectedTrack) {
-    return (
-      <MatchingScreen
-        track={selectedTrack}
-        stats={stats}
-        onExit={() => setScreen('detail')}
-        onCompleteMatching={handleCompleteMatching}
       />
     );
   }
@@ -283,6 +150,34 @@ export default function App() {
     );
   }
 
+  if (screen === 'detail' && selectedTrack) {
+    return (
+      <TrackDetail
+        track={selectedTrack}
+        activeUser={activeUser}
+        onBack={() => setScreen('home')}
+        onStartQuiz={(topicId) => {
+          setSelectedTopicId(topicId);
+          setScreen('quiz');
+        }}
+        onUpdateTrack={handleUpdateTrack}
+      />
+    );
+  }
+
+  if (screen === 'quiz' && selectedTrack) {
+    return (
+      <QuizScreen
+        track={selectedTrack}
+        topicId={selectedTopicId}
+        activeUser={activeUser}
+        stats={stats}
+        onExit={() => setScreen('detail')}
+        onCompleteSession={handleCompleteSession}
+      />
+    );
+  }
+
   if (screen === 'result' && selectedTrack) {
     return (
       <ResultScreen
@@ -303,7 +198,6 @@ export default function App() {
       <Header
         stats={stats}
         onOpenSettings={() => setScreen('settings')}
-        onOpenArena={() => setScreen('arena')}
         onSwitchUser={() => setActiveUser((prev) => (prev === 'paulo' ? 'isabela' : 'paulo'))}
       />
 

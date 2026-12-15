@@ -4,6 +4,11 @@ export type MasteryStatus = 'desconhecido' | 'aprendido' | 'consolidado' | 'domi
 
 export type QuestionType = 'multiple_choice' | 'fill_blank' | 'open_ended';
 
+export interface UserQuestionProgress {
+  status: MasteryStatus;
+  correctCount: number;
+}
+
 export interface Question {
   id: string;
   topicId: string;
@@ -15,7 +20,7 @@ export interface Question {
   status: MasteryStatus;
   correctCount: number;
   lastReviewedAt?: Partial<Record<UserId, number>>;
-  userProgress?: Partial<Record<UserId, { status: MasteryStatus; correctCount: number }>>;
+  userProgress?: Partial<Record<UserId, UserQuestionProgress>>;
 }
 
 export interface Topic {
@@ -28,7 +33,6 @@ export interface Track {
   id: string;
   title: string;
   summary?: string;
-  sourcesCount?: number;
   createdAt: number;
   createdBy: string;
   topics: Topic[];

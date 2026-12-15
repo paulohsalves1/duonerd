@@ -34,7 +34,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             trilha de aprendizado
           </h1>
           <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-            Envie qualquer documento, foto, áudio ou link e a gente transforma em um jogo de aprendizado interativo para Paulo e Isabela
+            Envie qualquer documento, foto ou link e a gente transforma em um jogo de aprendizado interativo para Paulo e Isabela
           </p>
         </div>
 
@@ -142,7 +142,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <div className="mt-3">
                 <div className="flex justify-between text-[11px] mb-1">
-                  <span className="text-slate-400">Domínio ({activeUser === 'paulo' ? 'Paulo' : 'Isabela'})</span>
+                  <span className="text-slate-400">
+                    Domínio ({activeUser === 'paulo' ? 'Paulo' : 'Isabela'})
+                  </span>
                   <span className="text-[#9BE529] font-bold">{stats.masteryPercent}%</span>
                 </div>
                 <div className="w-full h-1.5 bg-[#0D1318] rounded-full overflow-hidden">

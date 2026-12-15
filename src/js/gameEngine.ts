@@ -1,8 +1,8 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { MasteryStatus, Question, Track, UserId, UserStats } from '../types';
 
-export function getUserDisplayName(userId: UserId): string {
-  return userId === 'paulo' ? 'Paulo' : 'Isabela';
+export function getUserDisplayName(user: UserId): string {
+  return user === 'paulo' ? 'Paulo' : 'Isabela';
 }
 
 export function calculateLevel(xp: number) {
@@ -11,9 +11,9 @@ export function calculateLevel(xp: number) {
   return { level, currentLevelXp, nextLevelXp: 500 };
 }
 
-export function getQuestionStatusForUser(q: Question, userId: UserId): MasteryStatus {
-  if (q.userProgress && q.userProgress[userId]) {
-    return q.userProgress[userId]!.status;
+export function getQuestionStatusForUser(q: Question, user?: UserId): MasteryStatus {
+  if (user && q.userProgress?.[user]?.status) {
+    return q.userProgress[user]!.status;
   }
   return q.status || 'desconhecido';
 }
@@ -33,8 +33,9 @@ export function getNextMasteryStatus(current: MasteryStatus, isCorrect: boolean)
   }
 }
 
-export function computeTrackStats(track: Track, userId?: UserId) {
-  const total = track.questions.length || 1;
+export function computeTrackStats(track: Track, user?: UserId) {
+  const total = track.questions.length;
+  const divisor = total || 1;
   let desconhecido = 0;
   let aprendido = 0;
   let consolidado = 0;
@@ -42,7 +43,7 @@ export function computeTrackStats(track: Track, userId?: UserId) {
   let scoreSum = 0;
 
   for (const q of track.questions) {
-    const status = userId ? getQuestionStatusForUser(q, userId) : q.status;
+    const status = getQuestionStatusForUser(q, user);
     if (status === 'desconhecido') {
       desconhecido++;
     } else if (status === 'aprendido') {
@@ -57,15 +58,15 @@ export function computeTrackStats(track: Track, userId?: UserId) {
     }
   }
 
-  const masteryPercent = Math.round((scoreSum / total) * 100);
-  return { desconhecido, aprendido, consolidado, dominado, masteryPercent };
+  const masteryPercent = Math.round((scoreSum / divisor) * 100);
+  return { total, desconhecido, aprendido, consolidado, dominado, masteryPercent };
 }
 
-export function computeTopicProgress(track: Track, topicId: string, userId?: UserId): number {
+export function computeTopicProgress(track: Track, topicId: string, user?: UserId): number {
   const qs = track.questions.filter((q) => q.topicId === topicId);
   if (!qs.length) return 0;
   const sum = qs.reduce((acc, q) => {
-    const status = userId ? getQuestionStatusForUser(q, userId) : q.status;
+    const status = getQuestionStatusForUser(q, user);
     if (status === 'aprendido') return acc + 0.35;
     if (status === 'consolidado') return acc + 0.7;
     if (status === 'dominado') return acc + 1;
@@ -122,18 +123,12 @@ export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: 
         gain.gain.setValueAtTime(0.08, ctx.currentTime);
         osc.start();
         osc.stop(ctx.currentTime + 0.22);
-      } else {
-        osc.frequency.setValueAtTime(420, ctx.currentTime);
-        gain.gain.setValueAtTime(0.04, ctx.currentTime);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.06);
       }
     } catch {
       // Ignora bloqueio de autoplay
     }
   }
 }
-
 
 export interface ReviewItem {
   trackId: string;
@@ -152,10 +147,6 @@ export function getDueReviewItems(tracks: Track[], user: UserId): ReviewItem[] {
       const lastRev = q.lastReviewedAt?.[user] || 0;
       const daysSince = (now - lastRev) / ONE_DAY;
 
-      // Entra na revisão diária se:
-      // 1. Está como 'aprendido' ou 'consolidado' (em andamento)
-      // 2. Ou é 'desconhecido' em uma trilha já iniciada
-      // 3. Ou está 'dominado' mas não é revisado há mais de 5 dias
       if (
         status === 'aprendido' ||
         status === 'consolidado' ||
@@ -170,7 +161,6 @@ export function getDueReviewItems(tracks: Track[], user: UserId): ReviewItem[] {
     }
   }
 
-  // Prioriza 'aprendido' (erros recentes), depois 'consolidado', depois mais antigos
   const weight: Record<MasteryStatus, number> = {
     aprendido: 1,
     consolidado: 2,
