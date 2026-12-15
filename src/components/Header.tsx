@@ -9,26 +9,21 @@ interface HeaderProps {
   activeUser: UserId;
   onOpenSettings: () => void;
   onOpenArena: () => void;
-  onSwitchUser: () => void;
+  onSwitchUser?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   stats,
   activeUser,
   onOpenSettings,
-  onOpenArena,
-  onSwitchUser
+  onOpenArena
 }) => {
   const { level, currentLevelXp, nextLevelXp } = calculateLevel(stats.xp);
   const isDuda = activeUser === 'duda';
 
   return (
     <header className="flex items-center justify-between px-4 py-3 border-b border-white/5 bg-[#0D1318]/95 backdrop-blur sticky top-0 z-20">
-      <button
-        onClick={onSwitchUser}
-        className="flex items-center gap-2.5 hover:opacity-85 transition"
-        title="Alternar perfil (Paulo / Isabela / Duda)"
-      >
+      <div className="flex items-center gap-2.5">
         <OwlLogo className="w-9 h-9 rounded-xl shrink-0" />
         <div className="text-left">
           <span className="font-bold text-sm block leading-none">
@@ -36,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
           <span className="text-[11px] text-[#9BE529] font-medium">{stats.name}</span>
         </div>
-      </button>
+      </div>
 
       {isDuda ? (
         <div className="flex items-center gap-1.5 text-sm font-extrabold bg-[#F5B82E]/15 border border-[#F5B82E]/40 px-3 py-1 rounded-full">
