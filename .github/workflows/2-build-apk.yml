@@ -44,6 +44,10 @@ jobs:
         run: |
           rm -rf android
           npx cap add android
+          mkdir -p resources
+          cp assets/logo.png resources/icon.png
+          cp assets/logo.png resources/splash.png
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0D1318' --splashBackgroundColor '#0D1318'
           npx cap sync android
           sed -i 's|<string name="app_name">.*</string>|<string name="app_name">DuoNerd</string>|g' android/app/src/main/res/values/strings.xml
           sed -i 's|<string name="title_activity_main">.*</string>|<string name="title_activity_main">DuoNerd</string>|g' android/app/src/main/res/values/strings.xml
