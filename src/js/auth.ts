@@ -41,6 +41,7 @@ export async function loginWithEmail(email: string, password: string): Promise<U
 export async function logoutUser(): Promise<void> {
   if (auth) {
     await signOut(auth);
+    localStorage.removeItem('duonerd_gemini_key');
   }
 }
 

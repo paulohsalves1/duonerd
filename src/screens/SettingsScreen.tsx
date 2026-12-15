@@ -36,7 +36,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [savedWebhook, setSavedWebhook] = useState(false);
 
   const handleSaveKey = () => {
-    saveManualGeminiKey(apiKey);
+    saveManualGeminiKey(apiKey).catch(() =>
+      alert('A chave ficou só neste aparelho. Confira as regras do Firestore.')
+    );
     setSavedKey(true);
     setTimeout(() => setSavedKey(false), 2000);
   };
@@ -206,13 +208,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </h2>
           <div className="bg-[#19232C] rounded-2xl p-4 border border-white/5 space-y-3">
             <p className="text-xs text-slate-400 leading-relaxed">
-              Caso não tenha configurado nos Secrets do GitHub, cole sua chave gratuita do Google AI Studio aqui:
+              Cole a chave do Google AI Studio uma única vez. Ela é salva no Firebase e vale para todos os aparelhos logados.
             </p>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder="AIzaSy..."
+              placeholder="Cole a chave aqui"
               className="w-full bg-[#0D1318] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#9BE529]"
             />
             <button

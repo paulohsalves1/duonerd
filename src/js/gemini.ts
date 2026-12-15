@@ -1,3 +1,5 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from './firebase';
 import { Question, Topic, Track } from '../types';
 
 const MODEL = 'gemini-3.5-flash-lite';
@@ -22,7 +24,7 @@ async function readLink(apiKey: string, url: string): Promise<any> {
 }
 
 function getApiKey(): string {
-  // a chave fica só no aparelho: nunca entra no site publicado
+  // nunca entra no site publicado
   return (localStorage.getItem('duonerd_gemini_key') || '').trim();
 }
 
@@ -30,8 +32,21 @@ export function hasGeminiKey(): boolean {
   return Boolean(getApiKey());
 }
 
-export function saveManualGeminiKey(key: string) {
+// A chave fica no Firestore (config/gemini); o localStorage é só a cópia do aparelho
+export async function saveManualGeminiKey(key: string) {
   localStorage.setItem('duonerd_gemini_key', key.trim());
+  if (!db) throw new Error('Firebase não configurado.');
+  await setDoc(doc(db, 'config', 'gemini'), { key: key.trim() });
+}
+
+export async function syncGeminiKey() {
+  if (!db) return;
+  try {
+    const snap = await getDoc(doc(db, 'config', 'gemini'));
+    if (snap.exists()) localStorage.setItem('duonerd_gemini_key', snap.data().key || '');
+  } catch (err) {
+    console.warn('Não foi possível carregar a chave do Gemini:', err);
+  }
 }
 
 export interface MaterialInput {

@@ -18,6 +18,7 @@ import {
   notifyRoutineWebhook,
   updateStreak
 } from './js/gameEngine';
+import { syncGeminiKey } from './js/gemini';
 import { resolveUserIdFromEmail, subscribeToAuth } from './js/auth';
 import { Header } from './components/Header';
 import { NewTrackModal } from './components/NewTrackModal';
@@ -79,6 +80,7 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) return;
+    syncGeminiKey();
     loadTracks().then(setTracks);
   }, [authUser]);
 
