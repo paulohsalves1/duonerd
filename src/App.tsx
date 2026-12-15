@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { Loader2 } from 'lucide-react';
 import { Track, UserId, UserStats } from './types';
 import {
@@ -90,13 +92,31 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) return;
+    let cancelled = false;
     loadUserStats(activeUser).then((loaded) => {
+      if (cancelled) return;
       setStats({
         ...loaded,
         name: getUserDisplayName(activeUser)
       });
     });
+    return () => {
+      cancelled = true;
+    };
   }, [activeUser, authUser]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const listener = NativeApp.addListener('backButton', () => {
+      if (isNewTrackOpen) setIsNewTrackOpen(false);
+      else if (['quiz', 'flashcards', 'simulado', 'matching', 'result'].includes(screen)) setScreen('detail');
+      else if (screen !== 'home') setScreen('home');
+      else NativeApp.exitApp();
+    });
+    return () => {
+      listener.then((l) => l.remove());
+    };
+  }, [screen, isNewTrackOpen]);
 
   if (authChecking) {
     return (
@@ -116,7 +136,11 @@ export default function App() {
   };
 
   const awardXpAndStreak = async (xpEarned: number, earnedStar = false, trackTitle = '') => {
-    const streakUpdated = updateStreak(stats);
+    // relê o perfil ativo para nunca gravar o XP de um usuário em outro
+    const streakUpdated = updateStreak({
+      ...(await loadUserStats(activeUser)),
+      name: getUserDisplayName(activeUser)
+    });
     const nextStars = (streakUpdated.stars || 0) + (earnedStar ? 1 : 0);
     const nextStats: UserStats = {
       ...streakUpdated,
@@ -203,8 +227,9 @@ export default function App() {
         stats={stats}
         onExit={() => setScreen('home')}
         onCompleteReview={async (updatedTracks, xpEarned) => {
+          const changed = updatedTracks.filter((tr) => !tracks.includes(tr));
           setTracks(updatedTracks);
-          for (const tr of updatedTracks) {
+          for (const tr of changed) {
             await saveTrack(tr);
           }
           await awardXpAndStreak(xpEarned);

@@ -1,12 +1,29 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Question, Topic, Track } from '../types';
 
+const MODEL = 'gemini-3.5-flash-lite';
+
+async function ask(apiKey: string, contents: any, config: any = {}) {
+  const { GoogleGenAI } = await import('@google/genai');
+  return new GoogleGenAI({ apiKey }).models.generateContent({ model: MODEL, contents, config });
+}
+
+async function readLink(apiKey: string, url: string): Promise<any> {
+  if (/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(url)) {
+    return { fileData: { fileUri: url, mimeType: 'video/*' } };
+  }
+  const res = await ask(apiKey, `Extraia em português, com detalhes, o conteúdo de estudo desta página: ${url}`, {
+    tools: [{ urlContext: {} }]
+  });
+  const meta = res.candidates?.[0]?.urlContextMetadata?.urlMetadata || [];
+  if (!meta.some((m) => m.urlRetrievalStatus === 'URL_RETRIEVAL_STATUS_SUCCESS') || !res.text) {
+    throw new Error('Não consegui ler esse link. Cole o texto da página em "Colar Texto".');
+  }
+  return `Material de estudo (de ${url}):\n${res.text}`;
+}
+
 function getApiKey(): string {
-  return (
-    localStorage.getItem('duonerd_gemini_key') ||
-    import.meta.env.VITE_GEMINI_API_KEY ||
-    ''
-  ).trim();
+  // a chave fica só no aparelho: nunca entra no site publicado
+  return (localStorage.getItem('duonerd_gemini_key') || '').trim();
 }
 
 export function hasGeminiKey(): boolean {
@@ -20,6 +37,7 @@ export function saveManualGeminiKey(key: string) {
 export interface MaterialInput {
   titleHint?: string;
   textContent?: string;
+  url?: string;
   fileData?: {
     mimeType: string;
     base64: string;
@@ -36,14 +54,6 @@ export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
       'Chave da API do Gemini não configurada. Adicione nas Configurações (ícone de engrenagem) ou nos Secrets do GitHub.'
     );
   }
-
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    generationConfig: {
-      responseMimeType: 'application/json'
-    }
-  });
 
   const kidsInstruction = input.isKidsMode
     ? `
@@ -93,7 +103,7 @@ Regras:
 - Crie entre 8 e 15 questões variadas cobrindo todos os tópicos.
 - Em "multiple_choice", "correctAnswer" DEVE ser idêntico a uma das 4 strings de "options".`;
 
-  const parts: Array<string | { inlineData: { mimeType: string; data: string } }> = [
+  const parts: any[] = [
     systemPrompt
   ];
 
@@ -111,8 +121,12 @@ ${input.textContent}`);
     });
   }
 
-  const result = await model.generateContent(parts);
-  const rawText = result.response.text();
+  if (input.url) {
+    parts.push(await readLink(apiKey, input.url));
+  }
+
+  const result = await ask(apiKey, parts, { responseMimeType: 'application/json' });
+  const rawText = result.text || '';
   const parsed = JSON.parse(rawText);
 
   const uidPrefix = Date.now().toString(36);
@@ -138,6 +152,18 @@ ${input.textContent}`);
     correctCount: 0
   }));
 
+  // descarta questões incompletas ou sem resposta possível
+  const valid = questions.filter(
+    (q) =>
+      q.prompt &&
+      typeof q.correctAnswer === 'string' &&
+      (q.type !== 'multiple_choice' ||
+        q.options?.some((o) => o.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase()))
+  );
+  if (!valid.length) {
+    throw new Error('A IA não gerou questões válidas. Tente novamente.');
+  }
+
   return {
     id: `track_${Date.now()}`,
     title: parsed.title || input.titleHint || 'Nova Trilha de Estudo',
@@ -146,7 +172,7 @@ ${input.textContent}`);
     createdBy: input.createdBy,
     isKidsTrack: Boolean(input.isKidsMode),
     topics,
-    questions
+    questions: valid
   };
 }
 
@@ -156,57 +182,44 @@ export async function generateTrackSummary(track: Track): Promise<string> {
     return track.questions.map((q) => `• ${q.prompt} → ${q.correctAnswer}`).join('\n')
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash-lite' });
   const content = track.questions
     .map((q) => `Pergunta: ${q.prompt} | Resposta: ${q.correctAnswer} | Nota: ${q.explanation}`)
     .join('\n')
 
-  const res = await model.generateContent(
-    `Crie um resumo didático, organizado em tópicos curtos e claros em Português, cobrindo todos estes conceitos da trilha "${track.title}":
-
-${content}`
+  const res = await ask(
+    apiKey,
+    `Crie um resumo didático, organizado em tópicos curtos e claros em Português, cobrindo todos estes conceitos da trilha "${track.title}":\n\n${content}`
   );
-  return res.response.text();
+  return res.text || '';
 }
 
 export async function evaluateOpenAnswer(
   questionPrompt: string,
   expectedAnswer: string,
   userAnswer: string
-): Promise<{ isCorrect: boolean; feedback: string }> {
+): Promise<{ isCorrect: boolean; feedback: string; unavailable?: boolean }> {
+  const fail = {
+    isCorrect: false,
+    unavailable: true,
+    feedback: `Não foi possível avaliar agora (sem chave ou conexão). Referência: ${expectedAnswer}`
+  };
   const apiKey = getApiKey();
-  if (!apiKey) {
-    const simpleMatch = userAnswer
-      .trim()
-      .toLowerCase()
-      .includes(expectedAnswer.trim().toLowerCase().slice(0, 6));
-    return {
-      isCorrect: simpleMatch,
-      feedback: simpleMatch ? 'Boa resposta!' : `Esperado: ${expectedAnswer}`
-    };
-  }
+  if (!apiKey) return fail;
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      generationConfig: { responseMimeType: 'application/json' }
-    });
-
-    const prompt = `Avalie semanticamente a resposta de um estudante (aceite sinônimos, ordem diferente de palavras e variações naturais, sem rigidez excessiva).
+    const res = await ask(
+      apiKey,
+      `Avalie semanticamente a resposta de um estudante (aceite sinônimos, ordem diferente e variações naturais, sem rigidez excessiva).
 Pergunta: ${questionPrompt}
 Resposta esperada: ${expectedAnswer}
 Resposta do estudante: ${userAnswer}
 
-Retorne JSON: { "isCorrect": true ou false, "feedback": "comentário curto e encorajador em português" }`;
-
-    const res = await model.generateContent(prompt);
-    return JSON.parse(res.response.text());
+Retorne JSON: { "isCorrect": true ou false, "feedback": "comentário curto e encorajador em português" }`,
+      { responseMimeType: 'application/json' }
+    );
+    const data = JSON.parse(res.text || '');
+    return typeof data.isCorrect === 'boolean' ? data : fail;
   } catch {
-    return {
-      isCorrect: userAnswer.trim().length > 3,
-      feedback: `Referência: ${expectedAnswer}`
-    };
+    return fail;
   }
 }

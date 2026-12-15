@@ -3,5 +3,12 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: './'
+  base: './',
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: { firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'] }
+      }
+    }
+  }
 });

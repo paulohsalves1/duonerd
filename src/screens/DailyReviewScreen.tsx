@@ -5,7 +5,8 @@ import {
   getNextMasteryStatus,
   getQuestionStatusForUser,
   ReviewItem,
-  triggerFeedback
+  triggerFeedback,
+  isAnswerCorrect
 } from '../js/gameEngine';
 import { evaluateOpenAnswer } from '../js/gemini';
 
@@ -63,9 +64,7 @@ export const DailyReviewScreen: React.FC<DailyReviewScreenProps> = ({
         : `Resposta correta: ${currentQuestion.correctAnswer}`;
     } else if (currentQuestion.type === 'fill_blank') {
       if (!textAnswer.trim()) return;
-      const normUser = textAnswer.trim().toLowerCase();
-      const normCorrect = currentQuestion.correctAnswer.trim().toLowerCase();
-      isCorrect = normUser === normCorrect || normCorrect.includes(normUser);
+      isCorrect = isAnswerCorrect(textAnswer, currentQuestion.correctAnswer);
       feedbackMessage = isCorrect
         ? 'Exato!'
         : `Resposta esperada: ${currentQuestion.correctAnswer}`;
@@ -80,6 +79,10 @@ export const DailyReviewScreen: React.FC<DailyReviewScreenProps> = ({
       setIsChecking(false);
       isCorrect = aiEval.isCorrect;
       feedbackMessage = aiEval.feedback;
+      if (aiEval.unavailable) {
+        setFeedback({ isCorrect: false, message: aiEval.feedback, explanation: currentQuestion.explanation });
+        return;
+      }
     }
 
     await triggerFeedback(isCorrect ? 'success' : 'error', stats);

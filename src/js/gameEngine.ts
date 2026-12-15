@@ -7,6 +7,26 @@ export function getUserDisplayName(user: UserId): string {
   return 'Duda';
 }
 
+function normalizeAnswer(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[.!?;,"']+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isAnswerCorrect(answer: string, expected: string): boolean {
+  const a = normalizeAnswer(answer);
+  return a !== '' && a === normalizeAnswer(expected);
+}
+
+function localDate(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export function calculateLevel(xp: number) {
   const level = Math.floor(xp / 500) + 1;
   const currentLevelXp = xp % 500;
@@ -22,6 +42,8 @@ export function getQuestionStatusForUser(q: Question, user?: UserId): MasterySta
 
 export function getNextMasteryStatus(current: MasteryStatus, isCorrect: boolean): MasteryStatus {
   if (!isCorrect) {
+    if (current === 'desconhecido') return 'desconhecido';
+    if (current === 'consolidado') return 'aprendido';
     return current === 'dominado' ? 'consolidado' : 'aprendido';
   }
   switch (current) {
@@ -78,10 +100,10 @@ export function computeTopicProgress(track: Track, topicId: string, user?: UserI
 }
 
 export function updateStreak(stats: UserStats): UserStats {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   if (stats.lastStudyDate === today) return stats;
 
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const yesterday = localDate(new Date(Date.now() - 86400000));
   const newStreak = stats.lastStudyDate === yesterday ? stats.streak + 1 : 1;
 
   return {
@@ -112,6 +134,8 @@ export async function notifyRoutineWebhook(trackTitle: string, starsTotal: numbe
   }
 }
 
+let audioCtx: AudioContext | null = null;
+
 export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: UserStats) {
   if (stats.hapticsEnabled) {
     try {
@@ -128,7 +152,8 @@ export async function triggerFeedback(type: 'success' | 'error' | 'tap', stats: 
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx();
+      const ctx = (audioCtx ??= new AudioCtx());
+      if (ctx.state === 'suspended') void ctx.resume();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
@@ -174,6 +199,7 @@ export function getDueReviewItems(tracks: Track[], user: UserId): ReviewItem[] {
       const daysSince = (now - lastRev) / ONE_DAY;
 
       if (
+        (status === 'desconhecido' && lastRev > 0) ||
         status === 'aprendido' ||
         status === 'consolidado' ||
         (status === 'dominado' && daysSince >= 5)

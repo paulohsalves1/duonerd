@@ -28,49 +28,79 @@ export function getDefaultStats(userId: UserId): UserStats {
   };
 }
 
+const PENDING_KEY = 'duonerd_pending_v1';
+
+// id -> true (excluir) | false (enviar)
+function readPending(): Record<string, boolean> {
+  return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
+}
+
+function setPending(id: string, value?: boolean) {
+  const p = readPending();
+  if (value === undefined) delete p[id];
+  else p[id] = value;
+  localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+}
+
+function push(track: Track) {
+  if (!db) return;
+  setDoc(doc(db, 'tracks', track.id), track)
+    .then(() => setPending(track.id))
+    .catch((err) => console.warn('Erro ao sincronizar trilha no Firebase:', err));
+}
+
+function pushDelete(id: string) {
+  if (!db) return;
+  deleteDoc(doc(db, 'tracks', id))
+    .then(() => setPending(id))
+    .catch((err) => console.warn('Erro ao apagar trilha no Firebase:', err));
+}
+
 export async function loadTracks(): Promise<Track[]> {
   try {
     if (isFirebaseConfigured && db) {
       const q = query(collection(db, 'tracks'), orderBy('createdAt', 'desc'));
       const snap = await getDocs(q);
-      const remote = snap.docs.map((d) => d.data() as Track);
-      localStorage.setItem(LOCAL_TRACKS_KEY, JSON.stringify(remote));
-      return remote;
+      if (snap.metadata.fromCache) return readLocalTracks();
+      const pending = readPending();
+      const unsent = readLocalTracks().filter((t) => pending[t.id] === false);
+      unsent.forEach(push);
+      Object.keys(pending).filter((id) => pending[id]).forEach(pushDelete);
+      const merged = [
+        ...unsent,
+        ...snap.docs.map((d) => d.data() as Track).filter((t) => !(t.id in pending))
+      ].sort((x, y) => y.createdAt - x.createdAt);
+      localStorage.setItem(LOCAL_TRACKS_KEY, JSON.stringify(merged));
+      return merged;
     }
   } catch (err) {
     console.warn('Usando cache local para trilhas:', err);
   }
 
+  return readLocalTracks();
+}
+
+function readLocalTracks(): Track[] {
   const raw = localStorage.getItem(LOCAL_TRACKS_KEY);
   return raw ? (JSON.parse(raw) as Track[]) : [];
 }
 
 export async function saveTrack(track: Track): Promise<void> {
-  const existing = await loadTracks();
+  const existing = readLocalTracks();
   const updated = [track, ...existing.filter((t) => t.id !== track.id)];
   localStorage.setItem(LOCAL_TRACKS_KEY, JSON.stringify(updated));
 
-  if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, 'tracks', track.id), track);
-    } catch (err) {
-      console.warn('Erro ao sincronizar trilha no Firebase:', err);
-    }
-  }
+  setPending(track.id, false);
+  push(track);
 }
 
 export async function removeTrack(trackId: string): Promise<void> {
-  const existing = await loadTracks();
+  const existing = readLocalTracks();
   const updated = existing.filter((t) => t.id !== trackId);
   localStorage.setItem(LOCAL_TRACKS_KEY, JSON.stringify(updated));
 
-  if (isFirebaseConfigured && db) {
-    try {
-      await deleteDoc(doc(db, 'tracks', trackId));
-    } catch (err) {
-      console.warn('Erro ao apagar trilha no Firebase:', err);
-    }
-  }
+  setPending(trackId, true);
+  pushDelete(trackId);
 }
 
 export async function loadUserStats(userId: UserId = 'paulo'): Promise<UserStats> {
@@ -81,7 +111,16 @@ export async function loadUserStats(userId: UserId = 'paulo'): Promise<UserStats
     try {
       const snap = await getDoc(doc(db, 'users', userId));
       if (snap.exists()) {
-        const merged = { ...localStats, ...(snap.data() as UserStats) };
+        const remote = snap.data() as UserStats;
+        const newer = (remote.lastStudyDate || '') >= (localStats.lastStudyDate || '') ? remote : localStats;
+        const merged = {
+          ...localStats,
+          ...remote,
+          xp: Math.max(localStats.xp || 0, remote.xp || 0),
+          stars: Math.max(localStats.stars || 0, remote.stars || 0),
+          streak: newer.streak,
+          lastStudyDate: newer.lastStudyDate
+        };
         localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(merged));
         return merged;
       }
@@ -97,10 +136,6 @@ export async function saveUserStats(stats: UserStats, userId: UserId = 'paulo'):
   localStorage.setItem(`${LOCAL_STATS_KEY}_${userId}`, JSON.stringify(stats));
 
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, 'users', userId), stats, { merge: true });
-    } catch (err) {
-      console.warn('Erro ao salvar perfil no Firebase:', err);
-    }
+    setDoc(doc(db, 'users', userId), stats, { merge: true }).catch((err) => console.warn('Erro ao salvar perfil no Firebase:', err));
   }
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, RotateCw, Check, RefreshCw, Zap } from 'lucide-react';
 import { Question, Track, UserId, UserStats } from '../types';
 import {
@@ -33,12 +33,16 @@ export const FlashcardsScreen: React.FC<FlashcardsScreenProps> = ({
   const [flipped, setFlipped] = useState(false);
   const [xpEarned, setXpEarned] = useState(0);
 
+  const busy = useRef(false);
+
   const current = cards[index];
   if (!current) {
     return null;
   }
 
   const handleRate = async (known: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
     await triggerFeedback(known ? 'success' : 'tap', stats);
     if (known) setXpEarned((p) => p + 5);
 
@@ -67,6 +71,7 @@ export const FlashcardsScreen: React.FC<FlashcardsScreenProps> = ({
     if (index + 1 < updatedCards.length) {
       setFlipped(false);
       setIndex((i) => i + 1);
+      busy.current = false;
     } else {
       const mergedQuestions = track.questions.map(
         (orig) => updatedCards.find((u) => u.id === orig.id) || orig
@@ -98,6 +103,7 @@ export const FlashcardsScreen: React.FC<FlashcardsScreenProps> = ({
       {/* Carta 3D */}
       <div className="my-auto py-6">
         <div
+          key={current.id}
           onClick={() => setFlipped((f) => !f)}
           className="perspective-1000 w-full min-h-[300px] cursor-pointer"
         >

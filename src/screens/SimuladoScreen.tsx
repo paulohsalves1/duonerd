@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Clock, CheckCircle2, XCircle, Award } from 'lucide-react';
-import { Track, UserId, UserStats } from '../types';
-import { getNextMasteryStatus, getQuestionStatusForUser, triggerFeedback } from '../js/gameEngine';
+import { evaluateOpenAnswer } from '../js/gemini';
+import { Question, Track, UserId, UserStats } from '../types';
+import { getNextMasteryStatus, getQuestionStatusForUser, triggerFeedback, isAnswerCorrect } from '../js/gameEngine';
 
 interface SimuladoScreenProps {
   track: Track;
@@ -25,6 +26,25 @@ export const SimuladoScreen: React.FC<SimuladoScreenProps> = ({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsLeft, setSecondsLeft] = useState(questions.length * 60);
   const [submitted, setSubmitted] = useState(false);
+  // null = a IA não conseguiu avaliar
+  const [grades, setGrades] = useState<Record<string, boolean | null> | null>(null);
+  const saved = useRef(false);
+
+  useEffect(() => {
+    if (!submitted) return;
+    const open = questions.filter((q) => q.type === 'open_ended' && answers[q.id]?.trim());
+    Promise.all(
+      open.map(async (q) => {
+        const r = await evaluateOpenAnswer(q.prompt, q.correctAnswer, answers[q.id]);
+        return [q.id, r.unavailable ? null : r.isCorrect] as const;
+      })
+    ).then((list) => setGrades(Object.fromEntries(list)));
+  }, [submitted]);
+
+  const isRightAnswer = (q: Question) =>
+    q.type === 'open_ended'
+      ? grades?.[q.id] === true
+      : isAnswerCorrect(answers[q.id] || '', q.correctAnswer);
 
   useEffect(() => {
     if (submitted) return;
@@ -47,9 +67,7 @@ export const SimuladoScreen: React.FC<SimuladoScreenProps> = ({
   if (submitted) {
     let correctCount = 0;
     questions.forEach((q) => {
-      const ans = (answers[q.id] || '').trim().toLowerCase();
-      const right = q.correctAnswer.trim().toLowerCase();
-      if (ans && (ans === right || (q.type !== 'multiple_choice' && right.includes(ans)))) {
+      if (isRightAnswer(q)) {
         correctCount++;
       }
     });
@@ -58,11 +76,12 @@ export const SimuladoScreen: React.FC<SimuladoScreenProps> = ({
     const xpEarned = correctCount * 15;
 
     const handleSaveAndExit = () => {
+      if (saved.current || !grades) return;
+      saved.current = true;
       const updatedQuestions = track.questions.map((q) => {
         const ans = (answers[q.id] || '').trim().toLowerCase();
-        if (!ans) return q;
-        const right = q.correctAnswer.trim().toLowerCase();
-        const isRight = ans === right || (q.type !== 'multiple_choice' && right.includes(ans));
+        if (!ans || grades?.[q.id] === null) return q;
+        const isRight = isRightAnswer(q);
         const curStatus = getQuestionStatusForUser(q, activeUser);
         const nextStatus = getNextMasteryStatus(curStatus, isRight);
         const prevCount = q.userProgress?.[activeUser]?.correctCount || 0;
@@ -102,8 +121,7 @@ export const SimuladoScreen: React.FC<SimuladoScreenProps> = ({
             <h2 className="text-xs font-bold uppercase text-slate-400">Gabarito Comentado</h2>
             {questions.map((q, i) => {
               const userAns = answers[q.id] || '(Em branco)';
-              const isRight =
-                userAns.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
+              const isRight = isRightAnswer(q);
               return (
                 <div
                   key={q.id}
@@ -143,9 +161,10 @@ export const SimuladoScreen: React.FC<SimuladoScreenProps> = ({
         <div className="p-4 border-t border-white/10">
           <button
             onClick={handleSaveAndExit}
+            disabled={!grades}
             className="w-full py-4 rounded-2xl bg-[#9BE529] text-[#0D1318] font-extrabold text-xs tracking-wider"
           >
-            CONCLUIR E SALVAR XP
+            {grades ? 'CONCLUIR E SALVAR XP' : 'CORRIGINDO COM IA...'}
           </button>
         </div>
       </div>

@@ -24,12 +24,9 @@ export function resolveUserIdFromEmail(email: string | null | undefined): UserId
     return 'duda';
   }
 
-  if (normalized.includes('isabela') || normalized.includes('isa')) {
-    return 'isabela';
-  }
-  if (normalized.includes('duda') || normalized.includes('eduarda')) {
-    return 'duda';
-  }
+  const [name] = normalized.split('@');
+  if (/^(isabela|isa(?![a-z]))/.test(name)) return 'isabela';
+  if (/^(duda|eduarda)/.test(name)) return 'duda';
   return 'paulo';
 }
 

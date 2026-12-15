@@ -16,7 +16,18 @@ export const MatchingScreen: React.FC<MatchingScreenProps> = ({
   onExit,
   onFinishMatching
 }) => {
-  const pairs = useMemo(() => track.questions.slice(0, 5), [track]);
+  const pairs = useMemo(() => {
+    const seen = new Set<string>();
+    return [...track.questions]
+      .sort((a, b) => Number(a.type === 'open_ended') - Number(b.type === 'open_ended'))
+      .filter((q) => {
+        const key = q.correctAnswer.trim().toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 5);
+  }, [track]);
   const rightShuffled = useMemo(
     () => [...pairs].sort(() => Math.random() - 0.5),
     [pairs]

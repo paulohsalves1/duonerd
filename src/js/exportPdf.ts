@@ -1,41 +1,46 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { Track } from '../types';
 
-export function exportTrackAsPrintableNotebook(track: Track) {
-  const printWindow = window.open('', '_blank', 'width=850,height=900');
-  if (!printWindow) {
+const esc = (v: string) =>
+  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export async function exportTrackAsPrintableNotebook(track: Track) {
+  const native = Capacitor.isNativePlatform();
+  const printWindow = native ? null : window.open('', '_blank', 'width=850,height=900');
+  if (!native && !printWindow) {
     alert('Permita pop-ups no navegador para gerar o Caderno de Estudos em PDF.');
     return;
   }
 
-  const summaryHtml = (track.summary || 'Nenhum resumo gerado ainda para esta trilha.')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br/>');
+  const summaryHtml = esc(
+    track.summary || 'Nenhum resumo gerado ainda para esta trilha.'
+  ).replace(/\n/g, '<br/>');
 
   const questionsHtml = track.questions
     .map(
       (q, i) => `
       <div class="question">
-        <div class="q-title">${i + 1}. ${q.prompt}</div>
+        <div class="q-title">${i + 1}. ${esc(q.prompt)}</div>
         ${
           q.options && q.options.length > 0
-            ? `<ul class="options">${q.options.map((o) => `<li>${o}</li>`).join('')}</ul>`
+            ? `<ul class="options">${q.options.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>`
             : ''
         }
-        <div class="answer"><strong>Resposta:</strong> ${q.correctAnswer}</div>
-        ${q.explanation ? `<div class="exp">${q.explanation}</div>` : ''}
+        <div class="answer"><strong>Resposta:</strong> ${esc(q.correctAnswer)}</div>
+        ${q.explanation ? `<div class="exp">${esc(q.explanation)}</div>` : ''}
       </div>
     `
     )
     .join('');
 
-  printWindow.document.write(`
+  const html = `
     <!DOCTYPE html>
     <html lang="pt-BR">
       <head>
         <meta charset="UTF-8" />
-        <title>Caderno DuoNerd - ${track.title}</title>
+        <title>Caderno DuoNerd - ${esc(track.title)}</title>
         <style>
           body {
             font-family: 'Segoe UI', Arial, sans-serif;
@@ -96,8 +101,8 @@ export function exportTrackAsPrintableNotebook(track: Track) {
       <body>
         <header>
           <span class="badge">Caderno de Estudos DuoNerd</span>
-          <h1>${track.title}</h1>
-          <div class="meta">${track.topics.length} tópicos • ${track.questions.length} conceitos • Criado por ${track.createdBy}</div>
+          <h1>${esc(track.title)}</h1>
+          <div class="meta">${track.topics.length} tópicos • ${track.questions.length} conceitos • Criado por ${esc(track.createdBy)}</div>
         </header>
 
         <h2>Resumo Inteligente</h2>
@@ -111,6 +116,18 @@ export function exportTrackAsPrintableNotebook(track: Track) {
         </script>
       </body>
     </html>
-  `);
+  `;
+
+  if (!printWindow) {
+    const { uri } = await Filesystem.writeFile({
+      path: 'caderno-duonerd.html',
+      data: html,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8
+    });
+    await Share.share({ title: track.title, files: [uri] }).catch(() => {});
+    return;
+  }
+  printWindow.document.write(html);
   printWindow.document.close();
 }

@@ -5,7 +5,8 @@ import { evaluateOpenAnswer } from '../js/gemini';
 import {
   getNextMasteryStatus,
   getQuestionStatusForUser,
-  triggerFeedback
+  triggerFeedback,
+  isAnswerCorrect
 } from '../js/gameEngine';
 
 interface QuizScreenProps {
@@ -46,6 +47,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [sessionXp, setSessionXp] = useState(0);
   const [correctTotal, setCorrectTotal] = useState(0);
   const [startTime] = useState(Date.now());
+  const [discardedIds, setDiscardedIds] = useState<string[]>([]);
 
   const currentQuestion = questions[currentIndex];
 
@@ -75,9 +77,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         currentQuestion.correctAnswer.trim().toLowerCase();
     } else if (currentQuestion.type === 'fill_blank') {
       if (!textAnswer.trim()) return;
-      correct =
-        textAnswer.trim().toLowerCase() === currentQuestion.correctAnswer.trim().toLowerCase() ||
-        currentQuestion.correctAnswer.toLowerCase().includes(textAnswer.trim().toLowerCase());
+      correct = isAnswerCorrect(textAnswer, currentQuestion.correctAnswer);
     } else {
       if (!textAnswer.trim()) return;
       setEvaluating(true);
@@ -89,6 +89,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       correct = evalRes.isCorrect;
       feedback = evalRes.feedback;
       setEvaluating(false);
+      if (evalRes.unavailable) {
+        setIsCorrect(false);
+        setAiFeedback(feedback);
+        setChecked(true);
+        return;
+      }
     }
 
     setIsCorrect(correct);
@@ -141,7 +147,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setChecked(false);
       setAiFeedback('');
     } else {
-      const updatedAllQuestions = track.questions.map((orig) => {
+      const updatedAllQuestions = track.questions
+        .filter((q) => !discardedIds.includes(q.id))
+        .map((orig) => {
         const modified = questions.find((q) => q.id === orig.id);
         return modified || orig;
       });
@@ -158,8 +166,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const handleDiscardQuestion = () => {
     const filtered = questions.filter((q) => q.id !== currentQuestion.id);
-    if (filtered.length === 0) {
-      onExit();
+    setDiscardedIds((prev) => [...prev, currentQuestion.id]);
+    if (filtered.length === 0 || currentIndex >= filtered.length) {
+      // descartou a última: encerra a sessão salvando o descarte
+      const removed = [...discardedIds, currentQuestion.id];
+      onCompleteSession(
+        { ...track, questions: track.questions
+            .filter((q) => !removed.includes(q.id))
+            .map((o) => filtered.find((q) => q.id === o.id) || o) },
+        sessionXp,
+        correctTotal,
+        filtered.length,
+        Math.max(1, Math.round((Date.now() - startTime) / 1000))
+      );
       return;
     }
     setQuestions(filtered);
@@ -198,6 +217,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
         <button
           onClick={handleDiscardQuestion}
+          disabled={checked || evaluating}
           title="Descartar questão irrelevante"
           className="p-1.5 text-slate-500 hover:text-rose-400"
         >

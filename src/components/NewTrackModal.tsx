@@ -45,6 +45,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
   const [recording, setRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const cancelRecordingRef = useRef(false);
 
   const docInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -54,6 +55,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
 
   const resetAndClose = () => {
     if (recording && mediaRecorderRef.current) {
+      cancelRecordingRef.current = true;
       mediaRecorderRef.current.stop();
     }
     setRecording(false);
@@ -78,6 +80,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, fallbackMime = 'application/pdf') => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     try {
@@ -88,7 +91,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
       const track = await generateStudyTrack({
         titleHint: file.name.replace(/\.[^/.]+$/, ''),
         fileData: {
-          mimeType: file.type || fallbackMime,
+          mimeType: /\.(txt|md|csv)$/i.test(file.name) ? 'text/plain' : file.type || fallbackMime,
           base64,
           fileName: file.name
         },
@@ -117,6 +120,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (cancelRecordingRef.current) return;
         const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         if (audioBlob.size < 500) return;
 
@@ -127,7 +131,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
           const track = await generateStudyTrack({
             titleHint: 'Resumo Gravado por Voz',
             fileData: {
-              mimeType: audioBlob.type || 'audio/webm',
+              mimeType: (audioBlob.type || 'audio/webm').split(';')[0],
               base64,
               fileName: 'gravacao.webm'
             },
@@ -142,6 +146,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
         }
       };
 
+      cancelRecordingRef.current = false;
       mediaRecorderRef.current = recorder;
       recorder.start();
       setRecording(true);
@@ -215,7 +220,7 @@ export const NewTrackModal: React.FC<NewTrackModalProps> = ({
       setError(null);
       setStatusMsg('Analisando conteúdo do link/assunto com IA...');
       const track = await generateStudyTrack({
-        textContent: `Crie uma trilha de estudos completa baseada no conteúdo/tema desta URL: ${linkInput.trim()}`,
+        url: linkInput.trim(),
         createdBy: currentUser,
         isKidsMode
       });

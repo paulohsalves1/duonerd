@@ -64,6 +64,9 @@ export const TrackDetail: React.FC<TrackDetailProps> = ({
       try {
         const text = await generateTrackSummary(track);
         onUpdateTrack({ ...track, summary: text });
+      } catch {
+        setShowSummary(false);
+        alert('Não foi possível gerar o resumo agora.');
       } finally {
         setLoadingSummary(false);
       }
