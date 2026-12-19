@@ -2,7 +2,15 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { Question, Topic, Track } from '../types';
 
-const MODEL = 'gemini-3.5-flash-lite';
+const MODEL = 'gemini-4-hydrogen';
+
+const EXAM_STYLES = [
+  'situação hipotética / caso prático típico da banca Vunesp/FCC',
+  'questões pedindo a alternativa INCORRETA ou EXCETO',
+  'comparação entre dois conceitos, regras ou exceções presentes no texto',
+  'literalidade da regra/conceito com pegadinha sutil de troca de palavra',
+  'interpretação de consequência prática ou aplicação direta do conteúdo'
+];
 
 async function ask(apiKey: string, contents: any, config: any = {}) {
   const { GoogleGenAI } = await import('@google/genai');
@@ -60,6 +68,8 @@ export interface MaterialInput {
   };
   createdBy: string;
   isKidsMode?: boolean;
+  /** Opcional: enunciados já existentes para evitar repetição ao expandir uma trilha */
+  previousPrompts?: string[];
 }
 
 export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
@@ -70,13 +80,28 @@ export async function generateStudyTrack(input: MaterialInput): Promise<Track> {
     );
   }
 
+  const estiloSorteado = EXAM_STYLES[Math.floor(Math.random() * EXAM_STYLES.length)];
+
   const kidsInstruction = input.isKidsMode
     ? `
 ATENÇÃO MODO INFANTIL (DUDA): Adapte a linguagem para uma criança de 7 a 10 anos! Use perguntas divertidas, encorajadoras, claras e objetivas (prefira "multiple_choice" com 4 opções bem distintas e 1 ou 2 "fill_blank" simples). Evite jargões difíceis.`
-    : '';
+    : `
+MODO CONCURSO / APROFUNDADO:
+- Elabore questões inéditas, densas e variadas no padrão de bancas como Vunesp e FCC.
+- Não repita o mesmo conceito ou ângulo em perguntas diferentes.
+- Nesta rodada, dê preferência a: ${estiloSorteado}.
+- Nas questões de múltipla escolha, crie distratores (alternativas erradas) plausíveis, evitando opções obviamente absurdas.`;
+
+  const historyInstruction =
+    input.previousPrompts && input.previousPrompts.length > 0
+      ? `\n\nNÃO REPITA conceitos, ângulos ou exemplos já cobrados nas perguntas abaixo:\n${input.previousPrompts
+          .slice(-15)
+          .map((q, i) => `${i + 1}. ${q}`)
+          .join('\n')}`
+      : '';
 
   const systemPrompt = `Você é o motor pedagógico do aplicativo DuoNerd.
-Analise o material de estudo enviado (pode ser texto, PDF, imagem ou gravação de áudio) e gere uma trilha estruturada de aprendizado ativo em Português do Brasil.${kidsInstruction}
+Analise o material de estudo enviado (pode ser texto, PDF, imagem ou gravação de áudio) e gere uma trilha estruturada de aprendizado ativo em Português do Brasil.${kidsInstruction}${historyInstruction}
 Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
 {
   "title": "Título curto e claro da trilha",
@@ -118,13 +143,10 @@ Regras:
 - Crie entre 8 e 15 questões variadas cobrindo todos os tópicos.
 - Em "multiple_choice", "correctAnswer" DEVE ser idêntico a uma das 4 strings de "options".`;
 
-  const parts: any[] = [
-    systemPrompt
-  ];
+  const parts: any[] = [systemPrompt];
 
   if (input.textContent) {
-    parts.push(`Material de estudo:
-${input.textContent}`);
+    parts.push(`Material de estudo:\n${input.textContent}`);
   }
 
   if (input.fileData) {
@@ -140,7 +162,10 @@ ${input.textContent}`);
     parts.push(await readLink(apiKey, input.url));
   }
 
-  const result = await ask(apiKey, parts, { responseMimeType: 'application/json' });
+  const result = await ask(apiKey, parts, {
+    responseMimeType: 'application/json',
+    temperature: 0.8
+  });
   const rawText = result.text || '';
   const parsed = JSON.parse(rawText);
 
@@ -194,12 +219,12 @@ ${input.textContent}`);
 export async function generateTrackSummary(track: Track): Promise<string> {
   const apiKey = getApiKey();
   if (!apiKey) {
-    return track.questions.map((q) => `• ${q.prompt} → ${q.correctAnswer}`).join('\n')
+    return track.questions.map((q) => `• ${q.prompt} → ${q.correctAnswer}`).join('\n');
   }
 
   const content = track.questions
     .map((q) => `Pergunta: ${q.prompt} | Resposta: ${q.correctAnswer} | Nota: ${q.explanation}`)
-    .join('\n')
+    .join('\n');
 
   const res = await ask(
     apiKey,
